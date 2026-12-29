@@ -18,19 +18,19 @@
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
     { id: 'tatami', name: 'Tatami Oval', note: 'Four easy corners and one small bump.', laps: 6,
-      prize: [180, 100, 50], rivals: RIVALS.tatami,
+      prize: 180, rivals: RIVALS.tatami,
       pts: [[0, 0, 8], [52, 0, 8], [52, 24, 8], [0, 24, 8]], hills: [[2, 0.5, 15, 1.1]],
       floor: '#c9b478', sky: '#f3e6c4' },
     { id: 'rooftop', name: 'Rooftop Twist', note: 'Tight linked bends that test the guide rollers.', laps: 6,
-      prize: [280, 150, 80], rivals: RIVALS.rooftop,
+      prize: 280, rivals: RIVALS.rooftop,
       pts: [[0, 0, 7], [58, 0, 8], [58, 32, 7], [37, 32, 6], [37, 16, 6], [19, 16, 6], [19, 32, 6], [0, 32, 6]],
       hills: [[0, 0.8, 13, 1.1]], floor: '#8fa3ad', sky: '#bfe0ee' },
     { id: 'harbor', name: 'Harbor Eight', note: 'A figure eight with a tall overpass and a sharp jump.', laps: 6,
-      prize: [420, 230, 120], rivals: RIVALS.harbor,
+      prize: 420, rivals: RIVALS.harbor,
       pts: [[0, 0, 8], [66, 0, 8], [66, 26, 8], [41, 26, 8], [41, -26, 8], [0, -26, 8]],
       hills: [[3, 0.5, 34, 3.2], [4, 0.5, 13, 1.2]], floor: '#c77f5a', sky: '#ffd2a8' },
     { id: 'grandprix', name: 'Midnight Grand Prix', note: 'Long straights, big jumps, six linked bends.', laps: 6,
-      prize: [700, 380, 200], rivals: RIVALS.grandprix,
+      prize: 700, rivals: RIVALS.grandprix,
       pts: [[0, 0, 8], [84, 0, 9], [84, 42, 8], [61, 42, 6.5], [61, 17, 6.5], [41, 17, 6.5], [41, 42, 6.5], [20, 42, 6], [20, 21, 6], [0, 21, 6]],
       hills: [[0, 0.72, 17, 2], [1, 0.5, 19, 2.2]], floor: '#2b2f4a', sky: '#151831' }
   ];
@@ -211,7 +211,8 @@
   const over = R => R.cars.every(c => c.finish || c.out);
   // Finishers by time, then whoever is still running, then retired cars by distance.
   const order = R => R.cars.slice().sort((a, b) => (a.finish || 1e9) - (b.finish || 1e9) || a.out - b.out || b.dist - a.dist);
-  const payout = (def, place) => def.prize[place];
+  // Winner takes all.
+  const payout = (def, won) => won ? def.prize : 0;
   // Practice: the player's car alone, average luck, never thrown off, to see how close it gets.
   function practice(def, levels, set) {
     const T = buildTrack(def), c = makeCar('You', 1, levels, set, true, () => 0), goal = def.laps * T.len;

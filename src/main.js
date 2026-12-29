@@ -67,7 +67,7 @@
     $('coins').textContent = save.coins;
     $('tracks').innerHTML = C.TRACKS.map((t, i) => {
       const open = i < save.open, best = save.best[t.id];
-      return `<button class="track" data-i="${i}" aria-pressed="${open && i === save.track}" ${open ? '' : 'disabled'}><svg viewBox="0 0 64 46" aria-hidden="true"><path d="${thumbs[i]}"/></svg><span><strong>${t.name}</strong><small>${open ? t.note : 'Win ' + C.TRACKS[i - 1].name + ' to unlock.'}</small><small><i class="coin"></i> ${t.prize[0]} to win${best ? ', best ' + secs(best) : ''}</small></span></button>`;
+      return `<button class="track" data-i="${i}" aria-pressed="${open && i === save.track}" ${open ? '' : 'disabled'}><svg viewBox="0 0 64 46" aria-hidden="true"><path d="${thumbs[i]}"/></svg><span><strong>${t.name}</strong><small>${open ? t.note : 'Win ' + C.TRACKS[i - 1].name + ' to unlock.'}</small><small><i class="coin"></i> ${t.prize} to win${best ? ', best ' + secs(best) : ''}</small></span></button>`;
     }).join('');
     $('parts').innerHTML = C.PARTS.map(p => {
       const l = save.lv[p.id], max = l >= C.MAX_LEVEL, c = C.cost(p, l);
@@ -173,15 +173,15 @@
   function finish() {
     // Let the others finish off screen so the result is final.
     while (!C.over(race)) C.stepRace(race, 1 / 240);
-    const me = race.cars[0], def = race.T.def, ord = C.order(race), place = ord.indexOf(me), won = place === 0 && !me.out, pay = C.payout(def, place);
+    const me = race.cars[0], def = race.T.def, ord = C.order(race), place = ord.indexOf(me), won = place === 0 && !me.out, pay = C.payout(def, won);
     const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length;
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();
     mode = 'done'; $('hud').hidden = true; $('results').hidden = false; $('again').dataset.i = i;
     $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
     $('resNote').textContent = me.out ? WHY[me.why] : unlock ? C.TRACKS[i + 1].name + ' is now open.' : place ? 'You need more speed: buy parts, or trade some grip for pace.' : isBest ? 'A new best time.' : 'That setup works.';
     $('resList').innerHTML = ord.map((c, k) => `<li class="${c === me ? 'me' : ''}"><span>${k + 1}</span><span>${c.name}</span><span>${c.finish ? secs(c.finish) : 'Off on lap ' + (Math.floor(c.dist / race.T.len) + 1)}</span></li>`).join('');
-    $('resPay').innerHTML = `<dt>Your release</dt><dd>${me.releaseAt.toFixed(2)} s</dd><dt>Prize</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
-    $('toGarage').focus();
+    $('resPay').innerHTML = `<dt>Your release</dt><dd>${me.releaseAt.toFixed(2)} s</dd><dt>${won ? 'Prize' : 'Prize, winner only'}</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
+    $('toGarage').textContent = won ? 'Spend it' : 'Garage'; $('toGarage').focus();
   }
   $('toGarage').onclick = toGarage;
   $('again').onclick = e => { save.track = +e.target.dataset.i; store(); startRace(); };
