@@ -29,7 +29,7 @@
   const setSun = r => { const s = sun.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = 120; s.updateProjectionMatrix(); };
 
   let mode = 'garage', race = null, world = null, bench = null, show = null, cars3 = [], camMode = 0, spin = 0.6;
-  let count = 0, acc = 0, endWait = 0, falseStarts = 0, cueT = 0, last = 0, paused = false;
+  let count = 0, acc = 0, endWait = 0, falseStarts = 0, party = null, cueT = 0, last = 0, paused = false;
   const eye = new T3.Vector3(), look = new T3.Vector3(), tmp = new T3.Vector3();
 
   function size() {
@@ -40,6 +40,7 @@
 
   function clearRace() {
     for (const c of cars3) { scene.remove(c.group, c.hand); W.dispose(c.group); W.dispose(c.hand); } cars3 = [];
+    if (party) { scene.remove(party.group); W.dispose(party.group); party = null; }
     if (world) { scene.remove(world.group); W.dispose(world.group); world = null; }
     race = null;
   }
@@ -118,9 +119,21 @@
     $('bestLine').textContent = save.best[def.id] ? 'Best ' + secs(save.best[def.id]) : 'No best yet';
     mapBase(); placeCars(0); moveCam(1, true); hud(0); say('Hold...', 1); document.activeElement?.blur();
   }
+  // Set the party up where the winner will roll to a stop.
+  function celebrate(me) {
+    const T = race.T, stop = me.dist + me.v * me.v / (2 * C.BRAKE), p = C.at(T, stop), L = C.laneAt(T, me.lane, stop), q = C.point(T, me.lane, stop);
+    party = W.buildParty(me.color, -L.off, -q.y - 0.13, still); linear(party.group);
+    party.t = 0; party.popped = false; party.group.position.set(q.x, q.y, q.z); party.group.rotation.y = -p.h; party.h = p.h; party.at = new T3.Vector3(q.x, q.y, q.z); scene.add(party.group); noise(0.3);
+  }
+  function runParty(dt) {
+    if (!party) return;
+    party.t += dt; party.update(party.t);
+    if (!party.popped && party.t > party.group.userData.pop) { party.popped = true; beep(190, 0.09); noise(0.12); fizz(3.6); }
+  }
   // The player's hand: opens on a press. Early means a restart, twice early means a one-second hold.
   function letGo() {
     if (mode !== 'race' || paused) return;
+    if (party && party.t > 1.5) { endWait = 0.01; return; } // skip ahead to the prize money
     const me = race.cars[0]; if (me.releaseAt !== Infinity) return;
     if (count > 0) {
       if (count > 3) return;
@@ -147,7 +160,7 @@
       for (const e of C.stepRace(race, 1 / 240)) {
         if (e.type === 'out') { if (e.car.isPlayer) { say('Off the track!', 2.4); noise(0.35); endWait = 2.6; } else if (!endWait) say(e.car.name + ' is out!', 1.3); }
         else if (e.car.isPlayer && e.type === 'lap') { if (Math.floor(me.dist / race.T.len) + 1 === race.laps) say('Final lap', 1.3); beep(700, 0.1); }
-        else if (e.car.isPlayer && e.type === 'finish') { endWait = 2; say(['1st place!', '2nd place', '3rd place'][C.order(race).indexOf(me)], 3); [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, i * 0.11)); }
+        else if (e.car.isPlayer && e.type === 'finish') { const won = C.order(race)[0] === me; endWait = won ? 6 : 2; if (won) celebrate(me); say(['1st place!', '2nd place', '3rd place'][C.order(race).indexOf(me)], 3); [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, i * 0.11)); }
       }
     }
     if (endWait > 0 && (endWait -= dt) <= 0) finish();
@@ -164,7 +177,7 @@
     const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length;
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();
     mode = 'done'; $('hud').hidden = true; $('results').hidden = false; $('again').dataset.i = i;
-    $('resTitle').textContent = me.out ? 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
+    $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
     $('resNote').textContent = me.out ? WHY[me.why] : unlock ? C.TRACKS[i + 1].name + ' is now open.' : place ? 'You need more speed: buy parts, or trade some grip for pace.' : isBest ? 'A new best time.' : 'That setup works.';
     $('resList').innerHTML = ord.map((c, k) => `<li class="${c === me ? 'me' : ''}"><span>${k + 1}</span><span>${c.name}</span><span>${c.finish ? secs(c.finish) : 'Off on lap ' + (Math.floor(c.dist / race.T.len) + 1)}</span></li>`).join('');
     $('resPay').innerHTML = `<dt>Your release</dt><dd>${me.releaseAt.toFixed(2)} s</dd><dt>Prize</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
@@ -208,10 +221,17 @@
     else if (camMode === 1) { eye.set(p.x - 2, p.y + 19, p.z + 13); look.set(p.x, p.y, p.z); }
     else { let best = null, bd = 1e9; for (const s of world.spots) { const d = s.distanceToSquared(tmp.set(p.x, p.y, p.z)); if (d < bd) { bd = d; best = s; } } if (moveCam.spot !== best) { moveCam.spot = best; snap = true; } eye.copy(best); look.set(p.x, p.y + 0.3, p.z); }
     if (c.out && camMode === 0) look.copy(g);
+    // After a win, swing round to the front of the car and drift slowly past the party.
+    const show3 = party && party.t > 0.75;
+    if (show3) {
+      const a = party.h + (still ? 0.35 : 0.6 - Math.min(party.t, 14) * 0.07), r = innerWidth < innerHeight ? 11 : 7.6;
+      eye.set(party.at.x + Math.cos(a) * r, party.at.y + 2.7, party.at.z + Math.sin(a) * r); look.set(party.at.x, party.at.y + 1.35, party.at.z);
+      if (!party.cut) { party.cut = true; snap = true; }
+    }
     const q = camMode === 2 && snap ? 1 : k;
     cam.position.lerp(eye, q); moveCam.at = moveCam.at || new T3.Vector3(); moveCam.at.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 24)); cam.lookAt(moveCam.at);
     // Widen the lens and rattle the camera as the car gets quicker.
-    const rush = still || c.out || camMode === 2 ? 0 : Math.min(1, c.v / 26), fov = (innerWidth < innerHeight ? 66 : 52) + (camMode === 0 ? rush * 24 : 0);
+    const rush = still || show3 || c.out || camMode === 2 ? 0 : Math.min(1, c.v / 26), fov = (innerWidth < innerHeight ? 66 : 52) + (camMode === 0 && !show3 ? rush * 24 : 0);
     cam.fov += (fov - cam.fov) * (snap ? 1 : 1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix();
     if (camMode === 0 && rush > 0.3) { cam.position.y += (Math.random() - 0.5) * 0.035 * rush; cam.position.x += (Math.random() - 0.5) * 0.03 * rush; }
     sun.target.position.set(p.x, 0, p.z); sun.position.set(p.x + 16, 38, p.z + 14);
@@ -249,6 +269,10 @@
   function engine(v) { if (!ac) return; const t = ac.currentTime; gain.gain.setTargetAtTime(v > 0.3 ? 0.055 : 0, t, 0.06); eng.frequency.setTargetAtTime(150 + v * 30, t, 0.05); }
   function beep(f, d, wait) { if (!ac) return; const t = ac.currentTime + (wait || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d); }
   function noise(d) { if (!ac) return; const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length); const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.3; s.buffer = b; s.connect(g); g.connect(master); s.start(); }
+  function fizz(d) {
+    if (!ac) return; const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 1.6);
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = 3200; g.gain.value = 0.22; s.buffer = b; s.connect(f); f.connect(g); g.connect(master); s.start();
+  }
   const mute = m => { save.mute = m; store(); if (master) master.gain.value = m ? 0 : 0.5; $('muteBtn').textContent = m ? 'Sound off' : 'Sound on'; };
   mute(save.mute);
 
@@ -277,7 +301,7 @@
       cam.position.set(0, d * 0.48, d * 0.9); cam.lookAt(0, 0.2, 0);
     } else if (race) {
       if (cam.view) cam.clearViewOffset();
-      if (!paused) { if (mode === 'race') tick(dt); else for (let i = 0; i < 8; i++) C.stepRace(race, dt / 8); placeCars(dt); moveCam(dt); if (mode === 'race') hud(dt); else engine(0, false); }
+      if (!paused) { if (mode === 'race') tick(dt); else for (let i = 0; i < 8; i++) C.stepRace(race, dt / 8); placeCars(dt); runParty(dt); moveCam(dt); if (mode === 'race') hud(dt); else engine(0, false); }
     }
     renderer.render(scene, cam);
   }

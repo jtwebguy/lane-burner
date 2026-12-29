@@ -88,6 +88,8 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
 .sheet{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#0a1f7899;overflow-y:auto}
 .card{background:#fff;border-radius:16px;padding:24px;width:min(430px,100%)}
 .card h2{font-size:36px}
+.won{background:#0a1f7840}.won .card{padding-top:58px;background:linear-gradient(#fff,#fff) 0 34px/100% 100% no-repeat,conic-gradient(var(--ink) 25%,#fff 0 50%,var(--ink) 0 75%,#fff 0) 0 0/34px 34px}
+@media(min-width:900px){.won{place-items:center end;padding-right:5vw}}
 #resList{list-style:none;padding:0;margin:14px 0}
 #resList li{display:grid;grid-template-columns:42px 1fr auto;padding:7px 10px;border-radius:7px;font-variant-numeric:tabular-nums}
 #resList li.me{background:var(--sun);font-weight:900}

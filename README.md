@@ -12,6 +12,7 @@ You hold your car on the line and let go at zero: press Space, tap the button or
 - **Practice readout:** shows how close the car gets to its limit in bends, jumps and the lane changer on the chosen track.
 - **Buy parts:** motor, gears and bearings, guide rollers, aero kit, mass damper, battery. Five levels each.
 - **Leave the track and you are out.** Third-place money still counts.
+- **Win and celebrate:** champagne, a chequered flag and confetti. Press Space or tap to skip to the prize money.
 - **Tracks:** Tatami Oval, Rooftop Twist, Harbor Eight, Midnight Grand Prix. Winning one opens the next.
 
 During a race: C changes camera, M toggles sound, Esc or P pauses. Progress is saved in the browser.

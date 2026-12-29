@@ -7,6 +7,7 @@
   const ZONE = [5, 25];          // lane-changer section, in units after the start line
   const BRIDGE_H = 1.35;
 
+  const BRAKE = 20;              // how hard finishers slow down
   // Rival cars: part level, then setup as [gear, wing, bite, weight].
   const RIVALS = {
     tatami: [[0, [2, 3, 4, 3]], [0, [1, 4, 4, 4]]],
@@ -163,7 +164,7 @@
   function stepCar(T, c, dt, time, events) {
     if (c.out) { c.outT += dt / PACE; c.v = 0; return; }
     const f = forces(T, c), st = c.st, v2 = c.v * c.v;
-    if (c.finish) { c.v = Math.max(0, c.v - 11 * dt); c.dist += c.v * dt / f.bend; c.wobble = 0; return; }
+    if (c.finish) { c.v = Math.max(0, c.v - BRAKE * dt); c.dist += c.v * dt / f.bend; c.wobble = 0; return; }
     c.charge = 1 - st.sag * Math.min(1.5, time / 80);
     const a = st.pull * c.charge * (1 - c.v / (st.free * (0.5 + 0.5 * c.charge))) - st.drag * v2 - (c.v > 0.1 ? st.roll : 0)
       - G * f.p.slope * 0.55 - v2 * f.side * st.scrub;
@@ -218,6 +219,6 @@
     return { time: t / PACE, top: c.topSpeed, peak: c.peak, shake: c.shake };
   }
 
-  const api = { PACE, LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, over, overlapping, order, payout, practice };
+  const api = { PACE, BRAKE, LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, over, overlapping, order, payout, practice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

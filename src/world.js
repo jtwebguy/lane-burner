@@ -184,11 +184,70 @@
     g.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
     return g;
   }
+  /* Winner's party: champagne, a chequered flag and confetti around the spot where the car stops.
+     Local frame: car at the origin, x forward, z sideways. mid is the track centre, floor the ground. */
+  function buildParty(color, mid, floor, few) {
+    const g = new T3.Group(), POP = 1.25, bottles = [], d = new T3.Object3D(), rnd = (a, b) => a + Math.random() * (b - a);
+    const glass = mat('#14532d', { roughness: 0.12, metalness: 0.2 }), foil = mat('#ffc916', { roughness: 0.3, metalness: 0.4 }), paper = mat('#fff6df'), red = mat('#e5231b'), corkM = mat('#c99a63', { roughness: 0.9 });
+    for (const side of [-1, 1]) {
+      const b = new T3.Group(), pts = [[0, 0], [0.42, 0], [0.45, 0.08], [0.45, 1.55], [0.4, 1.8], [0.24, 2.1], [0.16, 2.4], [0.15, 2.95], [0.18, 2.97], [0.18, 3.05], [0.1, 3.05]].map(p => new T3.Vector2(p[0], p[1]));
+      b.add(mesh(new T3.LatheGeometry(pts, 28), glass), cyl(0.462, 0.75, paper, 0, 0.95, 0, 28), cyl(0.466, 0.14, red, 0, 0.95, 0, 28), cyl(0.172, 0.55, foil, 0, 2.7, 0, 20, 0.165));
+      const cork = cyl(0.13, 0.3, corkM, 0, 3.15, 0, 14, 0.17); b.add(cork);
+      b.position.set(0.5, floor, mid + side * 3.3); b.rotation.x = -side * 0.42; g.add(b); bottles.push({ b, cork, side });
+    }
+    // Flag on a pole, waved by a gloved hand behind the car
+    const c = document.createElement('canvas'); c.width = 256; c.height = 160; const q = c.getContext('2d');
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 5; y++) { q.fillStyle = (x + y) % 2 ? '#ffffff' : '#0d1020'; q.fillRect(x * 32, y * 32, 32, 32); }
+    const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; tex.anisotropy = 8;
+    const geo = new T3.PlaneGeometry(3.6, 2.25, 20, 6); geo.translate(1.8, 0, 0); const rest = geo.attributes.position.array.slice();
+    const cloth = mesh(geo, new T3.MeshStandardMaterial({ map: tex, side: T3.DoubleSide, roughness: 0.8 }), 0, 3.3, 0), flag = new T3.Group(), glove = mat('#ffffff', { roughness: 0.8 });
+    flag.add(cyl(0.07, 5.2, mat('#d8a45c'), 0, 1.9, 0, 10), mesh(new T3.SphereGeometry(0.13, 12, 8), foil, 0, 4.55, 0), cloth, mesh(new T3.SphereGeometry(0.34, 16, 12), glove, 0, 0.1, 0), cyl(0.24, 0.5, glove, 0, -0.3, 0, 14), cyl(0.36, 3, mat(color, { roughness: 0.8 }), 0, -1.9, 0, 16));
+    flag.position.set(-3.2, floor + 1.5, mid - 2.9); flag.rotation.order = 'YXZ'; g.add(flag);
+    // Confetti and foam
+    const N = few ? 90 : 420, F = few ? 110 : 520, cols = ['#e5231b', '#1539c4', '#ffc916', '#12a05c', '#ff7ab8', '#ffffff'].map(k => new T3.Color(k).convertSRGBToLinear());
+    const paperBits = new T3.InstancedMesh(new T3.PlaneGeometry(0.17, 0.1), new T3.MeshStandardMaterial({ side: T3.DoubleSide, roughness: 0.6 }), N), foam = new T3.InstancedMesh(new T3.SphereGeometry(0.075, 7, 5), new T3.MeshStandardMaterial({ color: '#fff3d0', roughness: 0.3, emissive: '#fff0c8', emissiveIntensity: 0.25 }), F);
+    for (const m of [paperBits, foam]) { m.frustumCulled = false; g.add(m); }
+    const bits = Array.from({ length: N }, (_, i) => { paperBits.setColorAt(i, cols[i % 6]); const burst = i < N * 0.55, s = i % 2 ? 1 : -1;
+      return burst ? { t0: rnd(0, 0.25), x: 1.5, y: 0.3, z: mid + s * 3.6, vx: rnd(-3.5, 2.5), vy: rnd(6, 11), vz: -s * rnd(0.5, 5.5) } : { t0: rnd(0.4, 5), x: rnd(-6, 6), y: 8, z: mid + rnd(-6, 6), vx: 0, vy: 0, vz: 0 }; });
+    for (const b of bits) { b.r = rnd(0, 6); b.w = rnd(3, 9); }
+    const drops = Array.from({ length: F }, (_, i) => ({ t0: POP + rnd(0, 0.9), b: bottles[i % 2], a: rnd(-1, 1), e: rnd(-1, 1), p: rnd(0.75, 1.15), life: rnd(0.75, 1.05) }));
+    const mouth = new T3.Vector3(), hide = () => { d.scale.setScalar(0.0001); };
+    g.userData.pop = POP;
+    function update(t) {
+      for (const o of bottles) {
+        const shake = t < POP ? Math.sin(t * 60) * 0.05 * Math.min(1, t) : 0; o.b.rotation.z = shake;
+        const k = t - POP; if (k > 0) { o.cork.visible = k < 1.6; o.cork.position.set(0, 3.15 + 15 * k - 9 * k * k, 0); o.cork.rotation.z = k * 14; }
+      }
+      const pos = geo.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 3) { const x = rest[i], f = x / 3.6; pos[i + 2] = Math.sin(x * 2.1 - t * 9 + rest[i + 1] * 0.5) * 0.36 * f; pos[i + 1] = rest[i + 1] + Math.sin(x * 1.5 - t * 7) * 0.13 * f; }
+      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+      flag.rotation.set(0, Math.PI / 2 - Math.PI + Math.sin(t * 2.6) * 0.35, Math.sin(t * 2.6) * 0.22);
+      bits.forEach((b, i) => {
+        let k = t - b.t0; d.scale.setScalar(1); if (k < 0) hide();
+        if (b.vy) { const drag = (1 - Math.exp(-1.6 * k)) / 1.6; d.position.set(b.x + b.vx * drag, b.y + (b.vy + 2) * drag - 1.25 * k, b.z + b.vz * drag); if (d.position.y < floor + 0.03) d.position.y = floor + 0.03 + i * 0.0001; }
+        else { if (k > 0) k %= 5.4; d.position.set(b.x, Math.max(floor + 0.03, b.y - 1.5 * k), b.z); }
+        const down = d.position.y < floor + 0.1; d.position.x += down ? 0 : Math.sin(k * 2 + b.r) * 0.25;
+        d.rotation.set(down ? Math.PI / 2 : b.r + k * b.w, 0, down ? b.r : k * b.w * 0.6 + b.r); d.updateMatrix(); paperBits.setMatrixAt(i, d.matrix);
+      });
+      const fade = Math.max(0, 1 - Math.max(0, t - POP - 4) / 1.5);
+      drops.forEach((o, i) => {
+        let k = t - o.t0; if (k < 0 || !fade) hide(); else {
+          k %= o.life; mouth.set(0, 3.05, 0).applyEuler(o.b.b.rotation).add(o.b.b.position);
+          d.position.set(mouth.x + o.a * 1.5 * k, Math.max(floor, mouth.y + (3.6 + o.e) * o.p * k - 6.5 * k * k), mouth.z - o.b.side * (3.4 + o.e * 0.8) * o.p * k); d.scale.setScalar((0.35 + o.p * 0.25 + k * 0.45) * fade);
+        }
+        d.rotation.set(0, 0, 0); d.updateMatrix(); foam.setMatrixAt(i, d.matrix);
+      });
+      paperBits.instanceMatrix.needsUpdate = foam.instanceMatrix.needsUpdate = true;
+    }
+    update(0);
+    return { group: g, update };
+  }
+
   function buildBench() {
     const g = new T3.Group(), top = mat('#ffc916', { roughness: 0.5 });
     g.add(cyl(1.75, 0.16, top, 0, -0.08, 0, 64), cyl(1.85, 0.1, mat('#e5231b'), 0, -0.2, 0, 64), cyl(1.35, 0.02, mat('#ffffff'), 0, 0.005, 0, 64));
     return g;
   }
   function dispose(g) { g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } }); }
-  root.World = { buildWorld, buildCar, buildHand, buildBench, dispose };
+  root.World = { buildParty, buildWorld, buildCar, buildHand, buildBench, dispose };
 })(this);
