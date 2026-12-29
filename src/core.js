@@ -13,7 +13,8 @@
     tatami: [[0, [2, 3, 4, 3]], [0, [1, 4, 4, 4]]],
     rooftop: [[1, [2, 4, 5, 3]], [1, [1, 5, 5, 4]]],
     harbor: [[2, [4, 3, 4, 5]], [2, [2, 3, 4, 4]]],
-    grandprix: [[4, [3, 4, 4, 3]], [4, [2, 5, 5, 4]]]
+    grandprix: [[4, [3, 4, 4, 3]], [4, [2, 5, 5, 4]]],
+    enduro: [[5, [1, 5, 5, 5]], [4, [2, 4, 4, 3]]]
   };
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
@@ -32,12 +33,17 @@
     { id: 'grandprix', name: 'Midnight Grand Prix', note: 'Long straights, big jumps, six linked bends.', laps: 6,
       prize: 700, rivals: RIVALS.grandprix,
       pts: [[0, 0, 8], [84, 0, 9], [84, 42, 8], [61, 42, 6.5], [61, 17, 6.5], [41, 17, 6.5], [41, 42, 6.5], [20, 42, 6], [20, 21, 6], [0, 21, 6]],
-      hills: [[0, 0.72, 17, 2], [1, 0.5, 19, 2.2]], floor: '#2b2f4a', sky: '#151831' }
+      hills: [[0, 0.72, 17, 2], [1, 0.5, 19, 2.2]], floor: '#2b2f4a', sky: '#151831' },
+    { id: 'enduro', name: 'Workshop Enduro', note: 'Nine long laps. Batteries run flat and hot motors burn out.', laps: 9, endurance: true,
+      prize: 1200, rivals: RIVALS.enduro,
+      pts: [[0, 0, 9], [110, 0, 10], [110, 30, 8], [80, 30, 7], [80, 54, 7], [110, 54, 8], [110, 80, 10], [52, 80, 8], [52, 50, 7], [30, 50, 7], [30, 80, 8], [0, 80, 9]],
+      hills: [[0, 0.62, 22, 1.8], [6, 0.5, 18, 1.4], [11, 0.5, 24, 2.2]], floor: '#1f6b57', sky: '#dfe9e2' }
   ];
 
   const PARTS = [
     { id: 'motor', name: 'Motor', effect: 'Top speed', base: 70 },
     { id: 'gears', name: 'Gears and bearings', effect: 'Launch and pull, less friction', base: 55 },
+    { id: 'tires', name: 'Tires', effect: 'Launch grip, holds speed in bends', base: 55 },
     { id: 'rollers', name: 'Guide rollers', effect: 'Holds bends, slides along the wall', base: 60 },
     { id: 'aero', name: 'Aero kit', effect: 'Less drag, more downforce', base: 60 },
     { id: 'damper', name: 'Mass damper', effect: 'Settles the car after jumps', base: 45 },
@@ -59,16 +65,19 @@
     return {
       free: (17 + l.motor * 2.4) * (1 + g * 0.05),                      // speed the motor would reach unloaded
       pull: (14 + l.motor * 0.9 + l.gears * 2.2) / (1 + g * 0.17) / heavy, // push from standstill
-      roll: 0.9 - l.gears * 0.11,
+      roll: 1.05 - l.gears * 0.03 - l.tires * 0.115,
+      traction: 7.5 + l.tires * 4.4,                                      // more push than this just spins the wheels
       drag: 0.0085 - l.aero * 0.0008 + s.wing * (0.0016 - l.aero * 0.00012),
       down: s.wing * (0.011 + l.aero * 0.0035),
-      guide: 11.5 + l.rollers * 6.6 + s.bite * 3,
-      scrub: 0.03 + s.bite * 0.012 - l.rollers * 0.005,
-      jump: 9 + l.damper * 5.2 + s.weight * 3,
-      sag: 0.16 - l.battery * 0.027                                     // share of power lost by 80 physics seconds
+      guide: 11.5 + l.rollers * 5 + l.tires * 1.6 + s.bite * 3,
+      scrub: 0.044 + s.bite * 0.012 - l.rollers * 0.0025 - l.tires * 0.007,
+      jump: 9 + l.damper * 4.4 + l.tires * 0.8 + s.weight * 3,
+      // Tall gears and a bigger motor draw more and run hotter; free bearings run cooler.
+      heat: 2.45 * (1 + l.motor * 0.13 - l.gears * 0.09) * (1 + g * 0.1) * heavy,
+      sag: (0.16 - l.battery * 0.024) * (1 + g * 0.1 + l.motor * 0.03)                                     // share of power lost by 80 physics seconds
     };
   }
-  const flat = n => ({ motor: n, gears: n, rollers: n, aero: n, damper: n, battery: n });
+  const flat = n => ({ motor: n, gears: n, tires: n, rollers: n, aero: n, damper: n, battery: n });
   const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
   function buildTrack(def) {
@@ -147,7 +156,7 @@
     const st = stats(levels, set);
     // No two runs are identical: a fresh charge and a clean wall are worth a percent or two.
     st.pull *= 1 + luck() * 0.015; st.free *= 1 + luck() * 0.012; st.guide *= 1 + luck() * 0.06; st.jump *= 1 + luck() * 0.06;
-    return { name, lane, st, levels, set, isPlayer, releaseAt: 0.2 + luck() * 0.08, dist: 0, v: 0, wobble: 0, load: 0, charge: 1, hop: 0, why: '', out: false, outT: 0, finish: 0, peak: { bend: 0, jump: 0, lane: 0 }, shake: { bend: 0, jump: 0, lane: 0 }, topSpeed: 0 };
+    return { name, lane, st, levels, set, isPlayer, releaseAt: 0.2 + luck() * 0.08, dist: 0, v: 0, wobble: 0, load: 0, charge: 1, heat: 0, maxHeat: 0, hop: 0, why: '', out: false, outT: 0, finish: 0, peak: { bend: 0, jump: 0, lane: 0 }, shake: { bend: 0, jump: 0, lane: 0 }, topSpeed: 0 };
   }
   // How hard the track pushes back at a spot: sideways (walls) and upwards (crests).
   function forces(T, c) {
@@ -162,11 +171,18 @@
     return { p, bend, side, crest, changer };
   }
   function stepCar(T, c, dt, time, events) {
-    if (c.out) { c.outT += dt / PACE; c.v = 0; return; }
+    if (c.out) { c.outT += dt / PACE; c.v = c.why === 'motor' || c.why === 'battery' ? Math.max(0, c.v - 12 * dt) : 0; c.dist += c.v * dt; return; }
     const f = forces(T, c), st = c.st, v2 = c.v * c.v;
     if (c.finish) { c.v = Math.max(0, c.v - BRAKE * dt); c.dist += c.v * dt / f.bend; c.wobble = 0; return; }
-    c.charge = 1 - st.sag * Math.min(1.5, time / 80);
-    const a = st.pull * c.charge * (1 - c.v / (st.free * (0.5 + 0.5 * c.charge))) - st.drag * v2 - (c.v > 0.1 ? st.roll : 0)
+    c.charge = Math.max(0, 1 - st.sag * time / 80 * (1 + time / 400));
+    // Current is highest when the motor turns slower than it wants to. That is what cooks it.
+    const spin = 1 - c.v / (st.free * (0.5 + 0.5 * c.charge));
+    c.heat += (st.heat * (0.12 + Math.max(0, spin)) - c.heat) * dt / 85; c.maxHeat = Math.max(c.maxHeat, c.heat);
+    if (!c.test && (c.heat >= 1 || c.charge < 0.3)) {
+      c.out = true; c.why = c.heat >= 1 ? 'motor' : 'battery'; c.outSpeed = c.v; if (events) events.push({ type: 'out', car: c });
+      return;
+    }
+    const a = Math.min(st.traction + st.down * v2, st.pull * c.charge * (1 - Math.max(0, c.heat - 0.75)) * spin) - st.drag * v2 - (c.v > 0.1 ? st.roll : 0)
       - G * f.p.slope * 0.55 - v2 * f.side * st.scrub;
     c.v = Math.max(0.4, c.v + a * dt);
     const push = v2 * f.side / (st.guide + st.down * v2), lift = v2 * f.crest / (st.jump + st.down * 0.7 * v2);
@@ -216,8 +232,8 @@
   // Practice: the player's car alone, average luck, never thrown off, to see how close it gets.
   function practice(def, levels, set) {
     const T = buildTrack(def), c = makeCar('You', 1, levels, set, true, () => 0), goal = def.laps * T.len;
-    let t = 0; while (c.dist < goal && t < 300) { t += 1 / 60; stepCar(T, c, 1 / 60, t); if (c.out) { c.out = false; c.v = c.outSpeed; c.wobble = 0; } }
-    return { time: t / PACE, top: c.topSpeed, peak: c.peak, shake: c.shake };
+    c.test = true; let t = 0; while (c.dist < goal && t < 900) { t += 1 / 60; stepCar(T, c, 1 / 60, t); if (c.out) { c.out = false; c.v = c.outSpeed; c.wobble = 0; } }
+    return { time: t / PACE, top: c.topSpeed, peak: c.peak, shake: c.shake, heat: c.maxHeat, charge: c.charge };
   }
 
   const api = { PACE, BRAKE, LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, over, overlapping, order, payout, practice };

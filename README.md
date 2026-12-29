@@ -10,16 +10,18 @@ You hold your car on the line and let go at zero: press Space, tap the button or
 
 - **Set it up (free):** gear ratio, wing angle, roller angle, damper weight. Every setting gives something and costs something.
 - **Practice readout:** shows how close the car gets to its limit in bends, jumps and the lane changer on the chosen track.
-- **Buy parts:** motor, gears and bearings, guide rollers, aero kit, mass damper, battery. Five levels each.
+- **Buy parts:** motor, gears and bearings, tires, guide rollers, aero kit, mass damper, battery. Five levels each.
 - **Winner takes all.** Second and third earn nothing, and leaving the track puts you out.
 - **Win and celebrate:** champagne, a chequered flag and confetti. Press Space or tap to skip to the prize money.
-- **Tracks:** Tatami Oval, Rooftop Twist, Harbor Eight, Midnight Grand Prix. Winning one opens the next.
+- **Tracks:** Tatami Oval, Rooftop Twist, Harbor Eight, Midnight Grand Prix, and Workshop Enduro, nine long laps that drain batteries and burn out motors. Winning one opens the next.
 
-During a race: C changes camera, M toggles sound, Esc or P pauses. Progress is saved in the browser.
+During a race: C changes camera (chase, high, trackside, top), M toggles sound, Esc or P pauses. Progress is saved in the browser.
 
 ## The physics
 
-- The motor pulls hardest from standstill and fades towards its free speed. The battery sags as the race goes on.
+- The motor pulls hardest from standstill and fades towards its free speed. The battery drains as the race goes on and the car stops when it runs flat.
+- A motor held below the speed it wants draws more current and heats up. Tall gears, a bigger motor and weight make it hotter; good gears and bearings, and low gearing, keep it cool. At full heat it burns out.
+- Tires limit how much push reaches the track, and good ones roll freely and keep speed through bends.
 - Drag grows with speed squared. Wing adds drag, and downforce that helps in bends and over jumps.
 - In a bend the rollers must hold speed squared over radius. Past the limit the car wobbles, and enough wobble throws it out.
 - Crests and the lane-changer bridge try to launch the car. The damper and downforce settle it.

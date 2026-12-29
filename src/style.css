@@ -56,10 +56,11 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
 #clockPlate{left:calc(var(--gl) + 142px);min-width:150px}
 #map{position:absolute;right:var(--gr);top:calc(14px + var(--sa));width:180px;height:120px;background:#0a1f78d9;border-radius:9px}
 #cue{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:clamp(34px,7vw,76px);line-height:1;transform:skewX(-8deg);text-shadow:3px 3px 0 var(--ink),-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink);padding:0 16px}
-#dash{position:absolute;left:50%;bottom:calc(18px + var(--sb));transform:translateX(-50%);width:min(560px,calc(100% - 32px));background:#0d1433e6;border-radius:12px;padding:11px 16px 14px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:18px}
+#dash{position:absolute;left:50%;bottom:calc(18px + var(--sb));transform:translateX(-50%);width:min(660px,calc(100% - 32px));background:#0d1433e6;border-radius:12px;padding:11px 16px 14px;display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:18px}
 .meter label{font-size:14px;font-weight:900;display:block;margin-bottom:4px;white-space:nowrap}
 .bar{height:15px;border-radius:4px;background:#3a4472;position:relative}
 .bar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);border-radius:4px;background:#fff}
+#heatBar i{background:#ff8a1c}#heat.hot i{background:var(--red)}
 #wobBar i{background:var(--red)}#batBar i{background:var(--sun)}
 #tools{position:absolute;right:var(--gr);top:calc(142px + var(--sa));display:grid;gap:6px;justify-items:end}
 #tools button{background:#0d1433d9;border-radius:8px;padding:4px 13px;font-size:14px}
@@ -74,6 +75,7 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
 .steps button[aria-pressed=true]{background:var(--blue);color:#fff}
 #practice{margin-top:12px;border-top:2px solid var(--ink);padding-top:9px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;font-size:14px}
 #practice p{grid-column:1/-1}
+#practice.long{grid-template-columns:repeat(5,1fr);gap:6px 10px}
 #practice .bar{height:10px;background:#cdd5ee;margin:3px 0 2px}
 #practice b{font-weight:900}
 .calm i{background:#14905a}.shaky i{background:#f0a400}.risky i,.off i{background:var(--red)}
@@ -111,7 +113,7 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
  .plate{padding:6px 11px 7px}.plate b{font-size:23px}
  #clockPlate{left:calc(var(--gl) + 104px);min-width:112px}
  #map{width:108px;height:72px}#tools{top:calc(94px + var(--sa))}
- #dash{gap:12px;padding:9px 12px 12px;grid-template-columns:1.5fr 1fr 1fr}
- #setup{grid-template-columns:1fr}.steps button{min-height:44px}
+ #dash{gap:12px;padding:9px 12px 12px;grid-template-columns:1fr 1fr;gap:7px 14px}
+ #setup{grid-template-columns:1fr}#practice.long{grid-template-columns:repeat(3,1fr)}.steps button{min-height:44px}
 }
 @media(max-height:480px){#letGo{font-size:24px}#map{height:72px;width:108px}#tools{top:calc(94px + var(--sa))}}

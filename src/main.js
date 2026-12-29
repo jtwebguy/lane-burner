@@ -9,6 +9,8 @@
     if (o && o.rules !== 3) { o.best = {}; o.rules = 3; } // race length and pace changed
     // Saves from the first version had tyres and hand-driven best times.
     if (o && o.lv && o.lv.aero === undefined) { o.lv.aero = o.lv.tyres || 0; delete o.lv.tyres; o.best = {}; }
+    // Tires came later: fit a set that matches the rest of the car.
+    if (o && o.lv && o.lv.tires === undefined) { const l = C.PARTS.filter(p => p.id !== 'tires').map(p => o.lv[p.id] || 0); o.lv.tires = Math.round(l.reduce((a, b) => a + b, 0) / l.length); }
     if (o && !(o.set && C.SETUP.every(q => o.set[q.id] >= 1 && o.set[q.id] <= 5))) o.set = C.setup(3, 3, 3, 3);
     if (o && o.lv && C.PARTS.every(p => o.lv[p.id] >= 0 && o.lv[p.id] <= C.MAX_LEVEL) && o.coins >= 0) save = Object.assign(fresh(), o);
   };
@@ -39,7 +41,7 @@
   addEventListener('resize', size); size();
 
   function clearRace() {
-    for (const c of cars3) { scene.remove(c.group, c.hand); W.dispose(c.group); W.dispose(c.hand); } cars3 = [];
+    for (const c of cars3) { scene.remove(c.group, c.hand, c.smoke.group); W.dispose(c.group); W.dispose(c.smoke.group); W.dispose(c.hand); } cars3 = [];
     if (party) { scene.remove(party.group); W.dispose(party.group); party = null; }
     if (world) { scene.remove(world.group); W.dispose(world.group); world = null; }
     race = null;
@@ -75,10 +77,11 @@
     }).join('');
     $('setup').innerHTML = C.SETUP.map(q => `<div class="dial" role="group" aria-label="${q.name}, 1 ${q.low}, 5 ${q.high}"><strong>${q.name}</strong><div class="steps">${[1, 2, 3, 4, 5].map(n => `<button data-q="${q.id}" data-n="${n}" aria-pressed="${save.set[q.id] === n}">${n}</button>`).join('')}</div><div class="ends"><span>${q.low}</span><span>${q.high}</span></div></div>`).join('');
     const t = C.practice(C.TRACKS[save.track], save.lv, save.set);
-    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 5)} km/h, ${secs(t.time)} if it stays on.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer']].map(([k, n]) => {
+    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 5)} km/h, ${t.charge < 0.3 || t.heat >= 1 && C.TRACKS[save.track].endurance ? 'but it will not reach the finish' : secs(t.time) + ' if it stays on'}.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer']].map(([k, n]) => {
       const p = t.peak[k], w = t.shake[k], i = w >= 1 ? 3 : w > 0.45 ? 2 : p > 0.9 ? 1 : 0;
       return `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, p < 1 ? p * 0.7 : 0.7 + w * 0.3)})"></i></div><em>${['Steady', 'Near the limit', 'Risky', 'Flies off'][i]}</em></div>`;
-    }).join('');
+    }).join('') + (C.TRACKS[save.track].endurance ? [['Motor heat', t.heat, t.heat >= 1 ? 3 : t.heat > 0.92 ? 2 : t.heat > 0.8 ? 1 : 0, ['Cool enough', 'Hot', 'Risky', 'Burns out']], ['Battery left', Math.max(0, t.charge), t.charge < 0.3 ? 3 : t.charge < 0.36 ? 2 : t.charge < 0.5 ? 1 : 0, ['Lasts', 'Low', 'Risky', 'Goes flat']]].map(([n, v, i, w]) => `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, v)})"></i></div><em>${w[i]}</em></div>`).join('') : '');
+    $('practice').className = C.TRACKS[save.track].endurance ? 'long' : '';
     $('swatches').innerHTML = PAINT.map((c, i) => `<button data-c="${c}" aria-label="${['Red', 'Blue', 'Yellow', 'Green', 'Orange', 'Purple', 'Black'][i]} paint" aria-pressed="${c === save.paint}"><i style="background:${c}"></i></button>`).join('');
   }
   $('tracks').onclick = e => { const b = e.target.closest('.track'); if (b && !b.disabled) { save.track = +b.dataset.i; store(); drawGarage(); $('tracks').children[save.track].focus(); beep(520, 0.05); } };
@@ -112,7 +115,7 @@
     race.cars.forEach((c, i) => {
       c.color = i ? rival[i === 1 ? 0 : 2] : save.paint;
       const m = W.buildCar(c.color, c.levels, c.set); linear(m.group); scene.add(m.group); cars3.push(m); m.roll = 0; m.air = 0;
-      m.hand = W.buildHand(c.color); linear(m.hand); scene.add(m.hand);
+      m.smoke = W.buildSmoke(); linear(m.smoke.group); scene.add(m.smoke.group); m.hand = W.buildHand(c.color); linear(m.hand); scene.add(m.hand);
     });
     mode = 'race'; count = 4.2; acc = 0; endWait = 0; falseStarts = 0; race.cars[0].releaseAt = Infinity; $('letGo').hidden = false; $('letGo').classList.remove('now'); paused = false; cueT = 0; race.shown = -1;
     $('garage').hidden = $('results').hidden = $('pause').hidden = true; $('hud').hidden = false;
@@ -158,7 +161,8 @@
     while (acc >= 1 / 240) {
       acc -= 1 / 240;
       for (const e of C.stepRace(race, 1 / 240)) {
-        if (e.type === 'out') { if (e.car.isPlayer) { say('Off the track!', 2.4); noise(0.35); endWait = 2.6; } else if (!endWait) say(e.car.name + ' is out!', 1.3); }
+        if (e.type === 'out') { const w = e.car.why, stop = w === 'motor' || w === 'battery';
+          if (e.car.isPlayer) { say({ motor: 'Motor burned out!', battery: 'Battery flat!' }[w] || 'Off the track!', 2.8); if (stop) beep(130, 0.6); else noise(0.35); endWait = stop ? 3.2 : 2.6; } else if (!endWait) say(e.car.name + (w === 'motor' ? ' burned out!' : ' is out!'), 1.3); }
         else if (e.car.isPlayer && e.type === 'lap') { if (Math.floor(me.dist / race.T.len) + 1 === race.laps) say('Final lap', 1.3); beep(700, 0.1); }
         else if (e.car.isPlayer && e.type === 'finish') { const won = C.order(race)[0] === me; endWait = won ? 6 : 2; if (won) celebrate(me); say(['1st place!', '2nd place', '3rd place'][C.order(race).indexOf(me)], 3); [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, i * 0.11)); }
       }
@@ -168,6 +172,8 @@
   const WHY = {
     bend: 'It climbed out in a bend. Turn up the roller angle, or buy guide rollers.',
     jump: 'It never settled after a jump. Add wing or damper weight.',
+    motor: 'The motor overheated. Gear it lower, lighten the damper, or buy better gears and bearings.',
+    battery: 'It ran flat before the finish. Buy a better battery, or gear it lower.',
     lane: 'The lane changer threw it out. Turn up the roller angle or damper weight, or gear it lower.'
   };
   function finish() {
@@ -177,9 +183,9 @@
     const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length;
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();
     mode = 'done'; $('hud').hidden = true; $('results').hidden = false; $('again').dataset.i = i;
-    $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
+    $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? { motor: 'Motor burned out', battery: 'Battery flat' }[me.why] || 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
     $('resNote').textContent = me.out ? WHY[me.why] : unlock ? C.TRACKS[i + 1].name + ' is now open.' : place ? 'You need more speed: buy parts, or trade some grip for pace.' : isBest ? 'A new best time.' : 'That setup works.';
-    $('resList').innerHTML = ord.map((c, k) => `<li class="${c === me ? 'me' : ''}"><span>${k + 1}</span><span>${c.name}</span><span>${c.finish ? secs(c.finish) : 'Off on lap ' + (Math.floor(c.dist / race.T.len) + 1)}</span></li>`).join('');
+    $('resList').innerHTML = ord.map((c, k) => `<li class="${c === me ? 'me' : ''}"><span>${k + 1}</span><span>${c.name}</span><span>${c.finish ? secs(c.finish) : (c.why === 'motor' ? 'Burned out, lap ' : c.why === 'battery' ? 'Flat, lap ' : 'Off, lap ') + (Math.floor(c.dist / race.T.len) + 1)}</span></li>`).join('');
     $('resPay').innerHTML = `<dt>Your release</dt><dd>${me.releaseAt.toFixed(2)} s</dd><dt>${won ? 'Prize' : 'Prize, winner only'}</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
     $('toGarage').textContent = won ? 'Spend it' : 'Garage'; $('toGarage').focus();
   }
@@ -199,7 +205,8 @@
       g.position.set((a.x + b.x) / 2, y + m.air, (a.z + b.z) / 2); g.rotation.set(0, yaw, pitch);
       const lean = Math.max(-1, Math.min(1, p.k * c.v * c.v / c.st.guide)) * 0.1; m.roll += (lean - m.roll) * Math.min(1, dt * 16);
       m.body.rotation.x = m.roll + (still ? 0 : Math.sin(race.time * 46) * c.wobble * 0.16); g.visible = true;
-      if (c.out) {
+      m.smoke.update(dt, g.position, c.why === 'motor' ? 1 : c.finish || c.out ? 0 : Math.max(0, (c.heat - 0.82) * 4));
+      if (c.out && c.why !== 'motor' && c.why !== 'battery') {
         const t = Math.min(c.outT, 1.25); {
           const k = Math.sign(p.k) || 1, d = c.outSpeed * 0.8 * t * (1 - t * 0.25);
           g.position.x += Math.cos(yaw) * d + Math.sin(p.h) * k * t * 2.6; g.position.z += -Math.sin(yaw) * d - Math.cos(p.h) * k * t * 2.6;
@@ -210,7 +217,7 @@
       const gone = count > 0 ? -1 : race.time - c.releaseAt; g.position.y += gone < 0 ? 0.22 : Math.max(0, 0.22 - gone * 2.2);
       m.hand.visible = gone < 1; m.hand.rotation.y = yaw; m.hand.position.set(g.position.x, g.position.y, g.position.z);
       if (gone >= 0) { const b0 = C.point(T, c.lane, 0); m.hand.position.set(b0.x - Math.cos(yaw) * gone * 5, b0.y + 0.22 + gone * 6, b0.z + Math.sin(yaw) * gone * 5); }
-      const turn = count <= 0 && gone < 0 ? 26 : c.out ? 12 * Math.max(0, 1.5 - c.outT) : c.v * C.PACE; for (const w of m.wheels) w.rotation.z -= turn * dt / w.userData.r;
+      const turn = count <= 0 && gone < 0 ? 26 : c.out && !c.v ? (c.why === 'motor' || c.why === 'battery' ? 0 : 12 * Math.max(0, 1.5 - c.outT)) : c.v * C.PACE; for (const w of m.wheels) w.rotation.z -= turn * dt / w.userData.r;
       if (i) m.fade(C.overlapping(race, race.cars[0], c) ? 0.35 : 1);
     });
   }
@@ -219,10 +226,18 @@
     const k = snap ? 1 : 1 - Math.exp(-dt * 17);
     if (camMode === 0) { const b = C.at(T, c.dist - 3.6), f = C.at(T, c.dist + 6); eye.set(b.x, Math.max(b.y, p.y) + 1.9, b.z); look.set((f.x + p.x) / 2, p.y + 0.5, (f.z + p.z) / 2); }
     else if (camMode === 1) { eye.set(p.x - 2, p.y + 19, p.z + 13); look.set(p.x, p.y, p.z); }
+    else if (camMode === 3) {
+      // Straight down over the whole track, turned to fit tall screens.
+      const w = innerWidth, h = innerHeight, tall = w < h, b = world.span, t = Math.tan((tall ? 33 : 26) * Math.PI / 180), long = b.x + 12, short = b.z + 12;
+      const up = Math.max((tall ? long : short) / 2 / t / 0.78, (tall ? short : long) / 2 / t / (w / h) / 0.94);
+      look.set(b.cx, 0, b.cz); eye.set(b.cx, up, b.cz);
+    }
     else { let best = null, bd = 1e9; for (const s of world.spots) { const d = s.distanceToSquared(tmp.set(p.x, p.y, p.z)); if (d < bd) { bd = d; best = s; } } if (moveCam.spot !== best) { moveCam.spot = best; snap = true; } eye.copy(best); look.set(p.x, p.y + 0.3, p.z); }
     if (c.out && camMode === 0) look.copy(g);
     // After a win, swing round to the front of the car and drift slowly past the party.
-    const show3 = party && party.t > 0.75;
+    const show3 = party && party.t > 0.75, top = camMode === 3 && !show3;
+    if (top) { if (innerWidth < innerHeight) cam.up.set(1, 0, 0); else cam.up.set(0, 0, -1); snap = true; } else cam.up.set(0, 1, 0);
+    scene.fog.far = top ? 2000 : 210; scene.fog.near = top ? 1000 : 70;
     if (show3) {
       const a = party.h + (still ? 0.35 : 0.6 - Math.min(party.t, 14) * 0.07), r = innerWidth < innerHeight ? 11 : 7.6;
       eye.set(party.at.x + Math.cos(a) * r, party.at.y + 2.7, party.at.z + Math.sin(a) * r); look.set(party.at.x, party.at.y + 1.35, party.at.z);
@@ -250,8 +265,8 @@
     $('pos').textContent = ['1st', '2nd', '3rd'][place]; $('lap').textContent = `Lap ${Math.min(race.laps, Math.floor(me.dist / T.len) + 1)} of ${race.laps}`;
     $('clock').textContent = secs(me.finish || race.time); $('spd').textContent = Math.round(me.v * 5);
     bar('spdBar', me.v / top);
-    bar('wobBar', me.wobble); bar('batBar', me.charge);
-    if (cueT > 0) { cueT -= dt; if (cueT <= 0) { $('cue').textContent = ''; } } else if (me.wobble > 0.4 && !me.out && !me.finish) say(me.wobble > 0.75 ? 'Hang on!' : 'Wobbling', 0.35);
+    bar('wobBar', me.wobble); bar('batBar', me.charge); bar('heatBar', me.heat); $('heat').classList.toggle('hot', me.heat > 0.85);
+    if (cueT > 0) { cueT -= dt; if (cueT <= 0) { $('cue').textContent = ''; } } else if (me.heat > 0.93 && !me.out && !me.finish && race.time % 5 < 1) say('Motor is cooking', 0.6); else if (me.wobble > 0.4 && !me.out && !me.finish) say(me.wobble > 0.75 ? 'Hang on!' : 'Wobbling', 0.35);
     mapC.clearRect(0, 0, 300, 200); mapC.lineJoin = 'round'; mapC.strokeStyle = '#fff'; mapC.lineWidth = 11; mapC.stroke(baseMap); mapC.strokeStyle = '#5b74dd'; mapC.lineWidth = 6; mapC.stroke(baseMap);
     for (const c of race.cars.slice().reverse()) { const p = C.at(T, c.dist), [x, y] = mapT(p.x, p.z); mapC.beginPath(); mapC.arc(x, y, c.isPlayer ? 12 : 8, 0, 7); mapC.fillStyle = c.color; mapC.fill(); mapC.lineWidth = 3; mapC.strokeStyle = '#fff'; mapC.stroke(); }
     engine(me.out || me.finish ? 0 : count <= 0 && race.time < me.releaseAt ? 16 : me.v);
@@ -277,7 +292,8 @@
   mute(save.mute);
 
   /* ---------- input ---------- */
-  const nextCam = () => { camMode = (camMode + 1) % 3; moveCam.spot = null; if (race) moveCam(1, true); };
+  const VIEWS = ['chase', 'high', 'trackside', 'top'];
+  const nextCam = () => { camMode = (camMode + 1) % VIEWS.length; $('camBtn').textContent = 'Camera: ' + VIEWS[camMode]; moveCam.spot = null; if (race) moveCam(1, true); };
   $('camBtn').onclick = e => { nextCam(); e.currentTarget.blur(); }; $('muteBtn').onclick = e => { mute(!save.mute); e.currentTarget.blur(); };
   addEventListener('keydown', e => {
     if (mode !== 'race') return;
@@ -298,9 +314,10 @@
       const lens = innerWidth < innerHeight ? 66 : 52; if (cam.fov !== lens) cam.fov = lens;
       const w = innerWidth, h = innerHeight, wide = w > 1180, d = wide ? 4.3 * Math.max(1, 640 / (w - 720)) : 3.9;
       cam.setViewOffset(w, h, wide ? 10 : 0, wide ? 130 : h * (0.5 - Math.min(0.24, 170 / h)), w, h);
-      cam.position.set(0, d * 0.48, d * 0.9); cam.lookAt(0, 0.2, 0);
+      cam.up.set(0, 1, 0); cam.position.set(0, d * 0.48, d * 0.9); cam.lookAt(0, 0.2, 0);
     } else if (race) {
       if (cam.view) cam.clearViewOffset();
+
       if (!paused) { if (mode === 'race') tick(dt); else for (let i = 0; i < 8; i++) C.stepRace(race, dt / 8); placeCars(dt); runParty(dt); moveCam(dt); if (mode === 'race') hud(dt); else engine(0, false); }
     }
     renderer.render(scene, cam);

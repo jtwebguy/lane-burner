@@ -12,6 +12,7 @@
     tatami: { walls: ['#e5231b', '#1539c4', '#18a05a'], floor: '#f4f4f1', sun: '#fff1d2', power: 1.0, amb: 0.75, edge: '#e5231b' },
     rooftop: { walls: ['#1539c4', '#ff8a1c', '#1539c4'], floor: '#f7f8fa', sun: '#ffffff', power: 1.1, amb: 0.75, edge: '#1539c4' },
     harbor: { walls: ['#0c7f8c', '#ffc916', '#e5231b'], floor: '#fbf3e8', sun: '#ffc488', power: 1.15, amb: 0.65, edge: '#0c7f8c' },
+    enduro: { walls: ['#ff6a1a', '#20263c', '#ffc916'], floor: '#f5f6f3', sun: '#fffaf0', power: 1.05, amb: 0.75, edge: '#ff6a1a' },
     grandprix: { walls: ['#ff3d6e', '#ffc916', '#27c5ff'], floor: '#c9cee6', sun: '#aebcff', power: 0.55, amb: 0.5, edge: '#ff3d6e' }
   };
 
@@ -29,6 +30,12 @@
       fill('#8c9ea8', 0, 0, 512, 512);
       for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? '#7c8e9966' : '#a4b4bd66'; g.fillRect(r() * 512, r() * 512, 3, 3); }
       g.strokeStyle = '#6c7f8a'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512);
+    } else if (id === 'enduro') {
+      // A cutting mat
+      fill('#1f6b57', 0, 0, 512, 512);
+      for (let i = 0; i < 1600; i++) { g.fillStyle = r() > 0.5 ? '#1a5e4c66' : '#28796466'; g.fillRect(r() * 512, r() * 512, 3, 3); }
+      for (let i = 0; i < 8; i++) { fill('#6fae93', i * 64, 0, 2, 512); fill('#6fae93', 0, i * 64, 512, 2); }
+      fill('#e9e28a', 0, 0, 5, 512); fill('#e9e28a', 0, 0, 512, 5);
     } else if (id === 'harbor') {
       for (let i = 0; i < 8; i++) {
         fill(['#b46f4c', '#a96544', '#bd7a56', '#a35f40'][i % 4], 0, i * 64, 512, 64);
@@ -70,6 +77,12 @@
 
   // Oversized everyday things around the track keep the toy scale.
   const PROPS = {
+    enduro: [
+      r => { const g = new T3.Group(), c = mat(['#e08a2b', '#1539c4', '#e5231b'][r() * 3 | 0], { metalness: 0.3, roughness: 0.35 }), k = mat('#1b1f2b', { roughness: 0.4 }), s = mat('#d5dae3', { metalness: 0.7, roughness: 0.25 }); g.add(cyl(1.45, 3.6, k, 0, 1.8, 0, 28), cyl(1.45, 2.4, c, 0, 4.8, 0, 28), cyl(1.3, 0.12, s, 0, 6.05, 0, 28), cyl(0.5, 0.45, s, 0, 6.3, 0, 20)); return g; },
+      r => { const g = new T3.Group(), p = new T3.Group(), h = mat(['#e5231b', '#ffc916', '#1539c4'][r() * 3 | 0], { roughness: 0.3 }); p.add(cyl(0.95, 5, h, 0, -4, 0, 8), cyl(0.7, 0.8, h, 0, -1.2, 0, 8, 0.45), cyl(0.3, 7, mat('#c6ccda', { metalness: 0.7, roughness: 0.3 }), 0, 2.4, 0, 12)); p.rotation.z = Math.PI / 2; p.position.y = 0.95; g.add(p); return g; },
+      r => { const g = new T3.Group(), s = mat('#aab2c2', { metalness: 0.65, roughness: 0.35 }); for (let i = 0; i < 4; i++) { const n = mesh(new T3.TorusGeometry(0.85, 0.42, 6, 6), s, i * 2.4 - 3.4, 0.42, r() * 3 - 1.5); n.rotation.x = Math.PI / 2; n.rotation.z = r() * 3; g.add(n); } return g; },
+      r => { const g = new T3.Group(), c = mat(['#ffd23e', '#4cc3e8', '#f3f1ea'][r() * 3 | 0], { roughness: 0.4 }); const a = mesh(new T3.TorusGeometry(1.9, 0.75, 4, 40), c, 0, 0.75, 0); a.rotation.x = Math.PI / 2; g.add(a); return g; },
+      r => { const g = new T3.Group(), c = mat(['#e5231b', '#ff6a1a', '#12a05c', '#8a35d6'][r() * 4 | 0], { roughness: 0.25 }); g.add(cyl(1.5, 2.6, mat('#eef1f5', { roughness: 0.15 }), 0, 1.3, 0, 26), cyl(1.52, 1.7, c, 0, 1.1, 0, 26), cyl(1.6, 0.8, c, 0, 2.95, 0, 26)); return g; }],
     tatami: [
       r => { const g = new T3.Group(), m = mat(['#f6f1e4', '#2f6f63', '#d9563f'][r() * 3 | 0]); g.add(cyl(2.1, 4.4, m, 0, 2.2, 0, 28, 2.4)); const h = mesh(new T3.TorusGeometry(1.2, 0.3, 10, 24), m, 2.5, 2.3, 0); g.add(h, cyl(2.15, 0.1, mat('#5a2f18'), 0, 4.38, 0, 28)); return g; },
       r => { const g = new T3.Group(), cs = ['#e5231b', '#1539c4', '#ffc916', '#18a05a', '#f1e9d8']; let y = 0; for (let i = 0; i < 3 + r() * 3; i++) { const h = 0.7 + r() * 0.7, b = new T3.Group(); b.add(box(7, h, 5, mat(cs[r() * 5 | 0])), box(6.8, h * 0.72, 4.9, mat('#fffaf0'), 0.2, 0, 0.12)); b.position.y = y + h / 2; b.rotation.y = r() * 0.5; y += h; g.add(b); } return g; },
@@ -117,7 +130,7 @@
     start.position.set(p0.x, p0.y, p0.z); start.rotation.y = -p0.h; g.add(start);
     // Props
     const x0 = Math.min(...xs) - 26, x1 = Math.max(...xs) + 26, z0 = Math.min(...zs) - 26, z1 = Math.max(...zs) + 26, placed = [], kinds = PROPS[id];
-    for (let i = 0; i < 900 && placed.length < 46; i++) {
+    for (let i = 0; i < 900 && placed.length < (id === 'enduro' ? 70 : 46); i++) {
       const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), d = near(x, z);
       if (d < 9.5 || d > 32 || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 12)) continue;
       const o = kinds[placed.length % kinds.length](r);
@@ -130,7 +143,7 @@
       for (const o of [6, -6, 5, -5]) { const x = p.x - Math.sin(p.h) * o, z = p.z + Math.cos(p.h) * o, d = near(x, z); if (!best || d > best[3] + 0.2) best = [x, p.y + 3.4, z, d]; }
       spots.push(new T3.Vector3(best[0], best[1], best[2]));
     }
-    return { group: g, look, spots, center: new T3.Vector3(cx, 0, cz) };
+    return { group: g, look, spots, span: { cx, cz, x: Math.max(...xs) - Math.min(...xs), z: Math.max(...zs) - Math.min(...zs) }, center: new T3.Vector3(cx, 0, cz) };
   }
 
   /* An original open-wheeled wedge. Bought parts show on the car. */
@@ -154,9 +167,9 @@
     const mh = 0.05 + lv.motor * 0.014; body.add(cyl(0.07 + lv.motor * 0.006, 0.24, lv.motor > 2 ? gold : steel, -0.36, 0.45 + mh, 0, 16)); body.children[body.children.length - 1].rotation.z = Math.PI / 2;
     for (let i = 0; i < lv.battery; i++) body.add(box(0.05, 0.03, 0.2, gold, -0.12 - i * 0.07, 0.455, 0));
     // Wheels
-    const rub = lv.gears > 0 ? mat(['', '#23262f', '#0b5cff', '#ff7a00', '#e5231b', '#14b36b'][lv.gears], { roughness: 0.9 }) : mat('#2b2e38', { roughness: 0.95 });
+    const rub = lv.tires > 0 ? mat(['', '#23262f', '#0b5cff', '#ff7a00', '#e5231b', '#14b36b'][lv.tires], { roughness: 0.9 }) : mat('#2b2e38', { roughness: 0.95 });
     for (const [x, r] of [[0.5, 0.185], [-0.47, 0.215]]) for (const z of [-0.42, 0.42]) {
-      const w = new T3.Group(), tw = 0.17 + lv.gears * 0.006, tyre = cyl(r, tw, rub, 0, 0, 0, 26), hub = cyl(r * 0.6, tw + 0.02, white, 0, 0, 0, 6), cap = cyl(r * 0.18, tw + 0.05, steel, 0, 0, 0, 10);
+      const w = new T3.Group(), tw = 0.15 + lv.tires * 0.013, tyre = cyl(r, tw, rub, 0, 0, 0, 26), hub = cyl(r * 0.6, tw + 0.02, white, 0, 0, 0, 6), cap = cyl(r * (0.18 + lv.gears * 0.03), tw + 0.05, lv.gears > 2 ? gold : steel, 0, 0, 0, 10);
       for (const q of [tyre, hub, cap]) { q.rotation.x = Math.PI / 2; w.add(q); }
       w.position.set(x, r, z); w.userData.r = r; wheels.push(w); car.add(w);
       body.add(box(0.05, 0.05, 0.3, steel, x, r, z * 0.6));
@@ -173,6 +186,20 @@
     return { group: car, body, wheels, fade(v) { for (const m of mats) { m.transparent = v < 1; m.opacity = v; } } };
   }
 
+  /* Smoke that trails a cooking motor. amount runs 0 to 1. */
+  function buildSmoke() {
+    const g = new T3.Group(), puffs = [], geo = new T3.SphereGeometry(0.16, 9, 7);
+    for (let i = 0; i < 12; i++) { const m = new T3.Mesh(geo, new T3.MeshStandardMaterial({ color: '#5b6070', transparent: true, depthWrite: false, roughness: 1 })); m.visible = false; g.add(m); puffs.push({ m, k: i / 12, o: i }); }
+    return { group: g, update(dt, at, amount) {
+      for (const p of puffs) {
+        p.k += dt * 0.9;
+        if (p.k >= 1) { p.k %= 1; p.on = amount > 0; p.amount = amount; p.m.position.set(at.x, at.y + 0.5, at.z); }
+        p.m.visible = !!p.on; if (!p.on) continue;
+        p.m.position.y += dt * 1.5; p.m.position.x += Math.sin(p.o * 9) * dt * 0.4; p.m.position.z += Math.cos(p.o * 7) * dt * 0.4;
+        p.m.scale.setScalar(0.6 + p.k * 2.4 * (0.5 + p.amount * 0.5)); p.m.material.opacity = (1 - p.k) * 0.55 * (0.35 + p.amount * 0.65);
+      }
+    } };
+  }
   /* A gloved hand that holds a car on the line, then lifts away. Sleeve matches the car. */
   function buildHand(color) {
     const g = new T3.Group(), w = mat('#ffffff', { roughness: 0.8 }), sl = mat(color, { roughness: 0.8 });
@@ -249,5 +276,5 @@
     return g;
   }
   function dispose(g) { g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } }); }
-  root.World = { buildParty, buildWorld, buildCar, buildHand, buildBench, dispose };
+  root.World = { buildSmoke, buildParty, buildWorld, buildCar, buildHand, buildBench, dispose };
 })(this);
