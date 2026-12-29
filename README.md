@@ -6,20 +6,23 @@ Play it at https://jtwebguy.github.io/lane-burner/, or open `index.html` in a br
 
 ## How to play
 
-The walls steer, you manage speed. Go too fast into a bend or over a crest and the car wobbles, then flies off the track. Ease off when your speed passes the red mark on the speed bar.
+Nobody drives. The cars are held on the line, switched on at zero, and run flat out by themselves. The walls and guide rollers do the steering, so the race is won in the garage.
 
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Gas | Space, Up or W | Gas pad |
-| Turbo (limited per race) | Shift or X | Turbo pad |
-| Camera | C | Camera button |
-| Sound | M | Sound button |
-| Pause | Esc or P | Pause button |
-
+- **Set it up (free):** gear ratio, wing angle, roller angle, damper weight. Every setting gives something and costs something.
+- **Practice readout:** shows how close the car gets to its limit in bends, jumps and the lane changer on the chosen track.
+- **Buy parts:** motor, gears and bearings, guide rollers, aero kit, mass damper, battery. Five levels each.
+- **Leave the track and you are out.** Third-place money still counts.
 - **Tracks:** Tatami Oval, Rooftop Twist, Harbor Eight, Midnight Grand Prix. Winning one opens the next.
-- **Prizes:** every finish pays, and a run with no crashes adds 20% of the first prize.
-- **Parts:** motor, gears, tyres, guide rollers, mass damper, battery. Five levels each, and they show on the car.
-- Progress is saved in the browser.
+
+During a race: C changes camera, M toggles sound, Esc or P pauses. Progress is saved in the browser.
+
+## The physics
+
+- The motor pulls hardest from standstill and fades towards its free speed. The battery sags as the race goes on.
+- Drag grows with speed squared. Wing adds drag, and downforce that helps in bends and over jumps.
+- In a bend the rollers must hold speed squared over radius. Past the limit the car wobbles, and enough wobble throws it out.
+- Crests and the lane-changer bridge try to launch the car. The damper and downforce settle it.
+- Each run varies by a few percent, so a setup on the edge is a gamble.
 
 ## Layout
 
@@ -36,7 +39,7 @@ Run `python3 build.py` after changing `src/body.html` or `src/fonts.css`.
 
 ## Tuning
 
-`node tests/race.js` races every track at every upgrade level and prints times, crashes and finishing places. Track shapes, prizes and rival strength are in `TRACKS` in `src/core.js`; part prices are in `PARTS`.
+`node tests/race.js` tries every setup on every track at every part level and prints times, win rates and crashes. Track shapes, prizes and rival setups are in `TRACKS` in `src/core.js`; part prices are in `PARTS`.
 
 ## Credits
 

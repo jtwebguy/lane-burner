@@ -9,9 +9,9 @@ import base64, pathlib, re
 root = pathlib.Path(__file__).parent
 src = lambda n: (root / "src" / n).read_text(encoding="utf-8")
 TITLE = "Lane Burner"
-ABOUT = ("A 3D toy-car racing game. Pick a track, hold the gas, ease off before the bends, and spend prize coins "
-         "on motor, tyre and roller upgrades between races. Bright kit-box colours, three-lane walled track, "
-         "in the spirit of battery-powered 4WD mini racers.")
+ABOUT = ("A 3D toy-car racing game. Set up a motorised mini car in the garage, then watch it run by itself round a walled "
+         "three-lane track. Gearing, wing, guide rollers and damper weight decide who wins, and prize coins buy better parts. "
+         "Bright kit-box colours, in the spirit of battery-powered 4WD mini racers.")
 VIEW = '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
 
 index = f"""<!doctype html>

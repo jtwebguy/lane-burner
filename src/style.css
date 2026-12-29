@@ -60,16 +60,24 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
 .meter label{font-size:14px;font-weight:900;display:block;margin-bottom:4px;white-space:nowrap}
 .bar{height:15px;border-radius:4px;background:#3a4472;position:relative}
 .bar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);border-radius:4px;background:#fff}
-#spdBar u{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;background:var(--red);box-shadow:0 0 0 1.5px #fff;border-radius:2px}
-#wobBar i{background:var(--red)}#turBar i{background:var(--sun)}
-.hot .bar i{background:var(--red)}
+#wobBar i{background:var(--red)}#batBar i{background:var(--sun)}
 #tools{position:absolute;right:var(--gr);top:calc(142px + var(--sa));display:grid;gap:6px;justify-items:end}
 #tools button{background:#0d1433d9;border-radius:8px;padding:4px 13px;font-size:14px}
-.pad{position:absolute;bottom:calc(112px + var(--sb));width:104px;height:104px;border-radius:50%;font-size:19px!important;touch-action:none;display:none;-webkit-touch-callout:none}
-#padGas{right:var(--gr);background:var(--red);color:#fff}
-#padTurbo{left:var(--gl);background:var(--sun);color:var(--ink)}
-.pad.down{transform:scale(.92)}
-.touch .pad{display:block}
+
+#setupSide{grid-column:2;align-self:end;justify-self:center;width:min(560px,calc(100% - 28px));background:var(--paper);border-radius:14px;padding:14px 16px;max-height:100%;overflow-y:auto}
+#setupSide h2 small{font:500 14px "Zen Kaku Gothic New",sans-serif;margin-left:6px}
+#setup{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px}
+.dial strong{font-weight:900;display:block;line-height:1.2}
+.dial .ends{display:flex;justify-content:space-between;font-size:13px}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.steps button{background:var(--mist);border-radius:6px;min-height:36px;padding:0}
+.steps button[aria-pressed=true]{background:var(--blue);color:#fff}
+#practice{margin-top:12px;border-top:2px solid var(--ink);padding-top:9px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;font-size:14px}
+#practice p{grid-column:1/-1}
+#practice .bar{height:10px;background:#cdd5ee;margin:3px 0 2px}
+#practice b{font-weight:900}
+.calm i{background:#14905a}.shaky i{background:#f0a400}.risky i,.off i{background:var(--red)}
+.off em{color:#c5160f;font-weight:900}#practice em{font-style:normal}
 
 .sheet{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#0a1f7899;overflow-y:auto}
 .card{background:#fff;border-radius:16px;padding:24px;width:min(430px,100%)}
@@ -82,16 +90,20 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
 #resPay .sum{border-top:2px solid var(--ink);padding-top:5px;font-weight:900}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.row .go{margin:0}
 
-@media(max-width:1020px){
- #garage{display:block;overflow-y:auto;pointer-events:auto;-webkit-overflow-scrolling:touch}
- #raceSide{margin-top:max(210px,34vh)}#shopSide{margin-top:12px}
- #raceSide,#shopSide{max-height:none}
+@media(max-width:1180px){
+ #garage{display:block;overflow-y:auto;pointer-events:auto}
+ #garage section{max-height:none;width:auto}
+ #raceSide{margin-top:max(200px,32vh)}#setupSide,#shopSide{margin-top:12px}
 }
-@media(min-width:620px) and (max-width:1020px){#garage{display:grid;grid-template:auto auto/1fr 1fr;gap:0 12px;align-content:start}#shopSide{grid-column:2;margin-top:max(210px,34vh)}}
+@media(min-width:760px) and (max-width:1180px){
+ #garage{display:grid;grid-template:auto auto 1fr/1fr 1fr;gap:0 12px;align-content:start}
+ #raceSide{grid-area:2/1}#setupSide{grid-area:3/1;align-self:start;justify-self:stretch}#shopSide{grid-area:2/2/4/3;margin-top:max(200px,32vh)}
+}
 @media(max-width:620px){
  .plate{padding:6px 11px 7px}.plate b{font-size:23px}
  #clockPlate{left:calc(var(--gl) + 104px);min-width:112px}
  #map{width:108px;height:72px}#tools{top:calc(94px + var(--sa))}
- #dash{gap:12px;padding:9px 12px 12px;grid-template-columns:1.7fr 1fr 1fr}
+ #dash{gap:12px;padding:9px 12px 12px;grid-template-columns:1.5fr 1fr 1fr}
+ #setup{grid-template-columns:1fr}.steps button{min-height:44px}
 }
-@media(max-height:480px){.pad{bottom:calc(16px + var(--sb))}.touch #dash{width:calc(100% - 270px)}#map{height:72px;width:108px}#tools{top:calc(94px + var(--sa));}}
+@media(max-height:480px){#map{height:72px;width:108px}#tools{top:calc(94px + var(--sa))}}

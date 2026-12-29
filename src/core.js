@@ -2,49 +2,71 @@
    No rendering here, so whole races can run headless in Node. */
 (function (root) {
   'use strict';
-  const LANE_W = 1.3, STEP = 0.25, EASE = 15, G = 9;
+  const LANE_W = 1.3, STEP = 0.25, G = 9;
   const ZONE = [5, 25];          // lane-changer section, in units after the start line
   const BRIDGE_H = 1.35;
 
+  // Rival cars: part level, then setup as [gear, wing, bite, weight].
+  const RIVALS = {
+    tatami: [[0, [2, 3, 4, 3]], [0, [1, 4, 4, 4]]],
+    rooftop: [[1, [2, 4, 5, 3]], [1, [1, 5, 5, 4]]],
+    harbor: [[2, [4, 3, 4, 5]], [2, [2, 3, 4, 4]]],
+    grandprix: [[4, [3, 4, 4, 3]], [4, [2, 5, 5, 4]]]
+  };
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
     { id: 'tatami', name: 'Tatami Oval', note: 'Four easy corners and one small bump.', laps: 3,
-      prize: [150, 90, 50], rivals: [[0, 0.86], [0, 0.74]],
+      prize: [180, 100, 50], rivals: RIVALS.tatami,
       pts: [[0, 0, 8], [52, 0, 8], [52, 24, 8], [0, 24, 8]], hills: [[2, 0.5, 15, 1.1]],
       floor: '#c9b478', sky: '#f3e6c4' },
-    { id: 'rooftop', name: 'Rooftop Twist', note: 'A tight chicane that punishes full throttle.', laps: 3,
-      prize: [240, 140, 80], rivals: [[1.2, 0.9], [0.9, 0.82]],
+    { id: 'rooftop', name: 'Rooftop Twist', note: 'Tight linked bends that test the guide rollers.', laps: 3,
+      prize: [280, 150, 80], rivals: RIVALS.rooftop,
       pts: [[0, 0, 7], [58, 0, 8], [58, 32, 7], [37, 32, 6], [37, 16, 6], [19, 16, 6], [19, 32, 6], [0, 32, 6]],
       hills: [[0, 0.8, 13, 1.1]], floor: '#8fa3ad', sky: '#bfe0ee' },
-    { id: 'harbor', name: 'Harbor Eight', note: 'A figure eight with a tall overpass.', laps: 3,
-      prize: [360, 210, 120], rivals: [[2.4, 0.92], [2.1, 0.86]],
+    { id: 'harbor', name: 'Harbor Eight', note: 'A figure eight with a tall overpass and a sharp jump.', laps: 3,
+      prize: [420, 230, 120], rivals: RIVALS.harbor,
       pts: [[0, 0, 8], [66, 0, 8], [66, 26, 8], [41, 26, 8], [41, -26, 8], [0, -26, 8]],
       hills: [[3, 0.5, 34, 3.2], [4, 0.5, 13, 1.2]], floor: '#c77f5a', sky: '#ffd2a8' },
     { id: 'grandprix', name: 'Midnight Grand Prix', note: 'Long straights, big jumps, six linked bends.', laps: 3,
-      prize: [600, 350, 200], rivals: [[3.9, 0.94], [3.5, 0.9]],
+      prize: [700, 380, 200], rivals: RIVALS.grandprix,
       pts: [[0, 0, 8], [84, 0, 9], [84, 42, 8], [61, 42, 6.5], [61, 17, 6.5], [41, 17, 6.5], [41, 42, 6.5], [20, 42, 6], [20, 21, 6], [0, 21, 6]],
       hills: [[0, 0.72, 17, 2], [1, 0.5, 19, 2.2]], floor: '#2b2f4a', sky: '#151831' }
   ];
 
   const PARTS = [
     { id: 'motor', name: 'Motor', effect: 'Top speed', base: 70 },
-    { id: 'gears', name: 'Gears', effect: 'Acceleration', base: 55 },
-    { id: 'tyres', name: 'Tyres', effect: 'Corner grip', base: 60 },
-    { id: 'rollers', name: 'Guide rollers', effect: 'Grip, less corner drag', base: 50 },
-    { id: 'damper', name: 'Mass damper', effect: 'Steady over jumps', base: 45 },
-    { id: 'battery', name: 'Battery', effect: 'Turbo time', base: 50 }
+    { id: 'gears', name: 'Gears and bearings', effect: 'Launch and pull, less friction', base: 55 },
+    { id: 'rollers', name: 'Guide rollers', effect: 'Holds bends, slides along the wall', base: 60 },
+    { id: 'aero', name: 'Aero kit', effect: 'Less drag, more downforce', base: 60 },
+    { id: 'damper', name: 'Mass damper', effect: 'Settles the car after jumps', base: 45 },
+    { id: 'battery', name: 'Battery', effect: 'Keeps its power to the last lap', base: 40 }
   ];
   const MAX_LEVEL = 5;
   const cost = (part, level) => part.base * (level + 1);
+  // Free to change before every race, 1 to 5. Each one gives something and takes something.
+  const SETUP = [
+    { id: 'gear', name: 'Gear ratio', low: 'Quick launch', high: 'Top speed' },
+    { id: 'wing', name: 'Wing angle', low: 'Less drag', high: 'More downforce' },
+    { id: 'bite', name: 'Roller angle', low: 'Rolls free', high: 'Grips the wall' },
+    { id: 'weight', name: 'Damper weight', low: 'Light', high: 'Steady jumps' }
+  ];
+  const setup = (g, w, b, d) => ({ gear: g, wing: w, bite: b, weight: d });
 
-  function stats(l) {
+  function stats(l, s) {
+    const heavy = 1 + s.weight * 0.025, g = s.gear - 3;
     return {
-      top: 15 + l.motor * 2.2, accel: 7 + l.gears * 2,
-      grip: 26 + l.tyres * 5 + l.rollers * 3, scrub: 0.09 - l.rollers * 0.012,
-      stab: 34 + l.damper * 12, turbo: 1.5 + l.battery * 0.7
+      free: (17 + l.motor * 2.4) * (1 + g * 0.05),                      // speed the motor would reach unloaded
+      pull: (14 + l.motor * 0.9 + l.gears * 2.2) / (1 + g * 0.17) / heavy, // push from standstill
+      roll: 0.9 - l.gears * 0.11,
+      drag: 0.0085 - l.aero * 0.0008 + s.wing * (0.0016 - l.aero * 0.00012),
+      down: s.wing * (0.011 + l.aero * 0.0035),
+      guide: 11.5 + l.rollers * 6.6 + s.bite * 3,
+      scrub: 0.03 + s.bite * 0.012 - l.rollers * 0.005,
+      jump: 9 + l.damper * 5.2 + s.weight * 3,
+      sag: 0.16 - l.battery * 0.027                                     // share of power lost by 40 s
     };
   }
-  const flat = n => ({ motor: n, gears: n, tyres: n, rollers: n, damper: n, battery: n });
+  const flat = n => ({ motor: n, gears: n, rollers: n, aero: n, damper: n, battery: n });
   const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
   function buildTrack(def) {
@@ -119,21 +141,44 @@
     return { x: p.x - Math.sin(p.h) * l.off, y: p.y + l.lift, z: p.z + Math.cos(p.h) * l.off };
   }
 
-  function makeCar(name, lane, levels, skill, isPlayer) {
-    const st = stats(levels);
-    return { name, lane, st, skill, isPlayer, dist: 0, v: 0, wobble: 0, load: 0, turbo: st.turbo,
-      boosting: false, out: 0, outs: 0, finish: 0, gas: false, wantTurbo: false };
+  function makeCar(name, lane, levels, set, isPlayer, luck) {
+    const st = stats(levels, set);
+    // No two runs are identical: a fresh charge and a clean wall are worth a percent or two.
+    st.pull *= 1 + luck() * 0.015; st.free *= 1 + luck() * 0.012; st.guide *= 1 + luck() * 0.06; st.jump *= 1 + luck() * 0.06;
+    return { name, lane, st, levels, set, isPlayer, dist: 0, v: 0, wobble: 0, load: 0, charge: 1, hop: 0, why: '', out: false, outT: 0, finish: 0, peak: { bend: 0, jump: 0, lane: 0 }, shake: { bend: 0, jump: 0, lane: 0 }, topSpeed: 0 };
   }
-  // Highest wobble-free speed squared at a point on the track.
-  function limit2(T, c, dist) {
-    const p = at(T, dist), off = laneAt(T, c.lane, dist).off, k = Math.abs(p.k / (1 - p.k * off));
-    return 1 / Math.max(k / c.st.grip, p.crest / c.st.stab, 1e-6);
+  // How hard the track pushes back at a spot: sideways (walls) and upwards (crests).
+  function forces(T, c) {
+    const p = at(T, c.dist), L = laneAt(T, c.lane, c.dist), e = 0.6;
+    const bend = 1 - p.k * L.off; let side = Math.abs(p.k / bend), crest = p.crest, changer = false;
+    if (p.s > ZONE[0] && p.s < ZONE[1]) {
+      const a = laneAt(T, c.lane, c.dist - e), b = laneAt(T, c.lane, c.dist + e);
+      const s2 = Math.abs(a.off + b.off - 2 * L.off) / (e * e) * 0.62, c2 = Math.max(0, 2 * L.lift - a.lift - b.lift) / (e * e) * 0.62;
+      if (s2 > side || c2 > crest) changer = true;
+      side = Math.max(side, s2); crest = Math.max(crest, c2);
+    }
+    return { p, bend, side, crest, changer };
   }
-  // Fastest speed right now that still leaves room to slow for everything just ahead.
-  function safeSpeed(T, c) {
-    let v2 = 1e6;
-    for (let d = 0; d < 30; d += 0.8) v2 = Math.min(v2, limit2(T, c, c.dist + d) + 2 * EASE * d * 0.8);
-    return Math.sqrt(v2);
+  function stepCar(T, c, dt, time, events) {
+    if (c.out) { c.outT += dt; c.v = 0; return; }
+    const f = forces(T, c), st = c.st, v2 = c.v * c.v;
+    if (c.finish) { c.v = Math.max(0, c.v - 11 * dt); c.dist += c.v * dt / f.bend; c.wobble = 0; return; }
+    c.charge = 1 - st.sag * Math.min(1.5, time / 40);
+    const a = st.pull * c.charge * (1 - c.v / (st.free * (0.5 + 0.5 * c.charge))) - st.drag * v2 - (c.v > 0.1 ? st.roll : 0)
+      - G * f.p.slope * 0.55 - v2 * f.side * st.scrub;
+    c.v = Math.max(0.4, c.v + a * dt);
+    const push = v2 * f.side / (st.guide + st.down * v2), lift = v2 * f.crest / (st.jump + st.down * 0.7 * v2);
+    const where = f.changer ? 'lane' : lift > push ? 'jump' : 'bend';
+    c.load = Math.max(push, lift); c.hop = lift; c.topSpeed = Math.max(c.topSpeed, c.v);
+    c.peak[where] = Math.max(c.peak[where], c.load);
+    if (c.load > 1) c.wobble += (c.load - 1) * (lift > push ? 14 : 9) * dt; else c.wobble = Math.max(0, c.wobble - 0.9 * dt);
+    if (c.load > 1) c.shake[where] = Math.max(c.shake[where], Math.min(1, c.wobble));
+    if (c.wobble >= 1) {
+      c.out = true; c.why = where; c.outSpeed = c.v; c.wobble = 1;
+      if (events) events.push({ type: 'out', car: c });
+      return;
+    }
+    c.dist += c.v * dt / f.bend;
   }
   // Only lapping can put two cars in one lane; they pass through each other and the renderer fades one.
   function overlapping(R, a, b) {
@@ -142,60 +187,35 @@
     const p = laneAt(R.T, a.lane, a.dist), q = laneAt(R.T, b.lane, b.dist);
     return Math.abs(p.off - q.off) < 0.6 && Math.abs(p.lift - q.lift) < 0.6;
   }
-  function drive(T, c) {
-    const m = c.skill * c.skill;
-    let ease = false, clear = true;
-    for (let d = 0; d < 26; d += 0.8) {
-      const lim = limit2(T, c, c.dist + d) * m, room = lim + 2 * EASE * d * 0.8;
-      if (c.v * c.v > room) { ease = true; break; }
-      if (d < 16 && lim < Math.pow(c.st.top * 1.2, 2)) clear = false;
-    }
-    c.gas = !ease; c.wantTurbo = !ease && clear && c.v > c.st.top * 0.6;
-  }
-  function stepCar(T, c, dt, events) {
-    if (c.out > 0) {
-      c.out -= dt; c.v = 0;
-      if (c.out <= 0) { c.out = 0; c.wobble = 0; }
-      return;
-    }
-    const p = at(T, c.dist), off = laneAt(T, c.lane, c.dist).off, bend = 1 - p.k * off, k = Math.abs(p.k / bend);
-    c.boosting = c.gas && c.wantTurbo && c.turbo > 0;
-    if (c.boosting) c.turbo = Math.max(0, c.turbo - dt);
-    const top = c.st.top * (c.boosting ? 1.28 : 1), acc = c.st.accel * (c.boosting ? 1.7 : 1);
-    let a = c.gas ? acc * (1 - c.v / top) * 1.6 : -EASE * Math.min(1, c.v / 4);
-    a -= G * p.slope * 0.6 + c.v * c.v * k * c.st.scrub;
-    c.v = Math.max(c.gas ? 0.5 : 0, c.v + a * dt);
-    c.load = c.v * c.v * Math.max(k / c.st.grip, p.crest / c.st.stab);
-    if (c.load > 1) c.wobble += (c.load - 1) * 5 * dt + 0.15 * dt; else c.wobble = Math.max(0, c.wobble - 1.4 * dt);
-    if (c.wobble >= 1) {
-      c.out = 2.4; c.outs++; c.outSpeed = c.v; c.wobble = 1; c.boosting = false;
-      if (events) events.push({ type: 'out', car: c });
-      return;
-    }
-    c.dist += c.v * dt / bend;
-  }
-  function makeRace(def, levels, playerSkill) {
-    const T = buildTrack(def);
-    const cars = [makeCar('You', 1, levels, playerSkill || 0.9, true),
-      makeCar('Comet', 0, flat(def.rivals[0][0]), def.rivals[0][1]),
-      makeCar('Biscuit', 2, flat(def.rivals[1][0]), def.rivals[1][1])];
+  function makeRace(def, levels, set, luck) {
+    const T = buildTrack(def), r = luck || (() => Math.random() * 2 - 1);
+    const cars = [makeCar('You', 1, levels, set, true, r)];
+    ['Comet', 'Biscuit'].forEach((n, i) => cars.push(makeCar(n, i * 2, flat(def.rivals[i][0]), setup(...def.rivals[i][1]), false, r)));
     return { T, cars, time: 0, laps: def.laps, goal: def.laps * T.len };
   }
-  function stepRace(R, dt, auto) {
+  function stepRace(R, dt) {
     const ev = [];
     R.time += dt;
     for (const c of R.cars) {
-      if (!c.isPlayer || auto || c.finish) drive(R.T, c);
-      const was = c.dist;
-      stepCar(R.T, c, dt, ev);
-      if (!c.finish && c.dist >= R.goal) { c.finish = R.time; ev.push({ type: 'finish', car: c }); }
+      const was = c.dist, done = c.finish;
+      stepCar(R.T, c, dt, R.time, ev);
+      if (done || c.out) continue;
+      if (c.dist >= R.goal) { c.finish = R.time; ev.push({ type: 'finish', car: c }); }
       else if (Math.floor(c.dist / R.T.len) > Math.floor(was / R.T.len)) ev.push({ type: 'lap', car: c });
     }
     return ev;
   }
-  const order = R => R.cars.slice().sort((a, b) => (a.finish || 1e9) - (b.finish || 1e9) || b.dist - a.dist);
-  const payout = (def, place, clean) => def.prize[place] + (clean ? Math.round(def.prize[0] * 0.2) : 0);
+  const over = R => R.cars.every(c => c.finish || c.out);
+  // Finishers by time, then whoever is still running, then retired cars by distance.
+  const order = R => R.cars.slice().sort((a, b) => (a.finish || 1e9) - (b.finish || 1e9) || a.out - b.out || b.dist - a.dist);
+  const payout = (def, place) => def.prize[place];
+  // Practice: the player's car alone, average luck, never thrown off, to see how close it gets.
+  function practice(def, levels, set) {
+    const T = buildTrack(def), c = makeCar('You', 1, levels, set, true, () => 0), goal = def.laps * T.len;
+    let t = 0; while (c.dist < goal && t < 150) { t += 1 / 60; stepCar(T, c, 1 / 60, t); if (c.out) { c.out = false; c.v = c.outSpeed; c.wobble = 0; } }
+    return { time: t, top: c.topSpeed, peak: c.peak, shake: c.shake };
+  }
 
-  const api = { LANE_W, ZONE, TRACKS, PARTS, MAX_LEVEL, cost, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, safeSpeed, overlapping, order, payout };
+  const api = { LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, over, overlapping, order, payout, practice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

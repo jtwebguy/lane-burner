@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Lane Burner</title>
-<meta name="description" content="A 3D toy-car racing game. Pick a track, hold the gas, ease off before the bends, and spend prize coins on motor, tyre and roller upgrades between races. Bright kit-box colours, three-lane walled track, in the spirit of battery-powered 4WD mini racers.">
+<meta name="description" content="A 3D toy-car racing game. Set up a motorised mini car in the garage, then watch it run by itself round a walled three-lane track. Gearing, wing, guide rollers and damper weight decide who wins, and prize coins buy better parts. Bright kit-box colours, in the spirit of battery-powered 4WD mini racers.">
 <style>
 @font-face{font-family:"Dela Gothic One";src:url(fonts/dela-gothic-one-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Zen Kaku Gothic New";font-weight:500;src:url(fonts/zen-kaku-gothic-new-latin-500-normal.woff2) format("woff2");font-display:swap}
@@ -21,12 +21,10 @@
   <canvas id="map" width="300" height="200" aria-hidden="true"></canvas>
   <p id="cue" role="status"></p>
   <div id="dash">
-    <div class="meter"><label>Speed <b id="spd">0</b> km/h</label><div class="bar" id="spdBar"><i></i><u></u></div></div>
+    <div class="meter"><label>Speed <b id="spd">0</b> km/h</label><div class="bar" id="spdBar"><i></i></div></div>
     <div class="meter"><label>Wobble</label><div class="bar" id="wobBar"><i></i></div></div>
-    <div class="meter"><label>Turbo</label><div class="bar" id="turBar"><i></i></div></div>
+    <div class="meter"><label>Battery</label><div class="bar" id="batBar"><i></i></div></div>
   </div>
-  <button class="pad" id="padTurbo">Turbo</button>
-  <button class="pad" id="padGas">Gas</button>
   <div id="tools"><button id="camBtn">Camera</button><button id="muteBtn">Sound on</button><button id="pauseBtn">Pause</button></div>
 </div>
 
@@ -39,10 +37,15 @@
     <h2>Pick a track</h2>
     <div id="tracks"></div>
     <button class="go" id="goBtn">Race</button>
-    <p class="keys">Hold <kbd>Space</kbd> or <kbd>↑</kbd> for gas, <kbd>Shift</kbd> for turbo, <kbd>C</kbd> to switch camera. On a touch screen, use the two round pads. Walls do the steering: ease off when your speed passes the red mark.</p>
+    <p class="keys">Nobody steers and nobody brakes. At zero the cars are switched on and let go, so the race is won here in the garage.</p>
+  </section>
+  <section id="setupSide">
+    <h2>Set it up <small>free to change</small></h2>
+    <div id="setup"></div>
+    <div id="practice" aria-live="polite"></div>
   </section>
   <section id="shopSide">
-    <h2>Tune your car</h2>
+    <h2>Buy parts</h2>
     <div id="parts"></div>
     <div id="paint"><span>Paint</span><div id="swatches"></div></div>
     <button class="plain" id="resetBtn">Start over</button>

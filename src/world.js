@@ -134,7 +134,7 @@
   }
 
   /* An original open-wheeled wedge. Bought parts show on the car. */
-  function buildCar(paint, lv) {
+  function buildCar(paint, lv, set) {
     const car = new T3.Group(), body = new T3.Group(), wheels = [];
     const P = mat(paint, { roughness: 0.25, metalness: 0.15 }), dark = mat('#1a1e2e'), white = mat('#ffffff', { roughness: 0.3 });
     const glass = mat('#12305e', { roughness: 0.08, metalness: 0.4 }), steel = mat('#c6ccda', { metalness: 0.7, roughness: 0.3 }), gold = mat('#ffc916', { metalness: 0.35, roughness: 0.3 });
@@ -148,15 +148,15 @@
     const can = mesh(new T3.SphereGeometry(0.2, 20, 12), glass, 0.06, 0.42, 0); can.scale.set(1.5, 0.75, 0.72); body.add(can);
     const st = extrude([[0.1, 0.0], [0.66, -0.17], [0.66, -0.155], [0.1, 0.015]], 0.09, white, 0.445); body.add(st);
     body.add(box(0.36, 0.018, 0.1, white, -0.42, 0.475, 0));
-    const wing = 0.5 + lv.gears * 0.018;
-    body.add(box(0.2, 0.03, wing, P, -0.66, 0.62, 0), box(0.24, 0.13, 0.025, white, -0.66, 0.62, wing / 2), box(0.24, 0.13, 0.025, white, -0.66, 0.62, -wing / 2), box(0.05, 0.2, 0.05, dark, -0.62, 0.52, 0.12), box(0.05, 0.2, 0.05, dark, -0.62, 0.52, -0.12));
+    const wing = 0.5 + lv.aero * 0.022, tilt = (set.wing - 1) * 0.11, top = new T3.Group(); top.position.set(-0.66, 0.62, 0); top.rotation.z = tilt; body.add(top);
+    top.add(box(0.2, 0.03, wing, P), box(0.24, 0.13, 0.025, white, 0, 0, wing / 2), box(0.24, 0.13, 0.025, white, 0, 0, -wing / 2)); if (lv.aero > 2) top.add(box(0.12, 0.02, wing, white, 0.03, 0.09, 0)); body.add(box(0.05, 0.2, 0.05, dark, -0.62, 0.52, 0.12), box(0.05, 0.2, 0.05, dark, -0.62, 0.52, -0.12));
     // Motor pod grows with motor level
     const mh = 0.05 + lv.motor * 0.014; body.add(cyl(0.07 + lv.motor * 0.006, 0.24, lv.motor > 2 ? gold : steel, -0.36, 0.45 + mh, 0, 16)); body.children[body.children.length - 1].rotation.z = Math.PI / 2;
     for (let i = 0; i < lv.battery; i++) body.add(box(0.05, 0.03, 0.2, gold, -0.12 - i * 0.07, 0.455, 0));
     // Wheels
-    const rub = lv.tyres > 0 ? mat(['', '#23262f', '#0b5cff', '#ff7a00', '#e5231b', '#14b36b'][lv.tyres], { roughness: 0.9 }) : mat('#2b2e38', { roughness: 0.95 });
+    const rub = lv.gears > 0 ? mat(['', '#23262f', '#0b5cff', '#ff7a00', '#e5231b', '#14b36b'][lv.gears], { roughness: 0.9 }) : mat('#2b2e38', { roughness: 0.95 });
     for (const [x, r] of [[0.5, 0.185], [-0.47, 0.215]]) for (const z of [-0.42, 0.42]) {
-      const w = new T3.Group(), tw = 0.17 + lv.tyres * 0.008, tyre = cyl(r, tw, rub, 0, 0, 0, 26), hub = cyl(r * 0.6, tw + 0.02, white, 0, 0, 0, 6), cap = cyl(r * 0.18, tw + 0.05, steel, 0, 0, 0, 10);
+      const w = new T3.Group(), tw = 0.17 + lv.gears * 0.006, tyre = cyl(r, tw, rub, 0, 0, 0, 26), hub = cyl(r * 0.6, tw + 0.02, white, 0, 0, 0, 6), cap = cyl(r * 0.18, tw + 0.05, steel, 0, 0, 0, 10);
       for (const q of [tyre, hub, cap]) { q.rotation.x = Math.PI / 2; w.add(q); }
       w.position.set(x, r, z); w.userData.r = r; wheels.push(w); car.add(w);
       body.add(box(0.05, 0.05, 0.3, steel, x, r, z * 0.6));
@@ -167,18 +167,28 @@
       body.add(box(0.1, 0.035, 0.92, dark, x, 0.17, 0));
       for (const z of [-0.47, 0.47]) { body.add(cyl(0.085 + lv.rollers * 0.006, 0.05, rm, x, 0.21, z, 20), cyl(0.02, 0.12, steel, x, 0.22, z, 8)); if (lv.rollers > 2) body.add(cyl(0.075, 0.04, rm, x, 0.33, z, 20), cyl(0.02, 0.14, steel, x, 0.27, z, 8)); }
     }
-    if (lv.damper) for (const z of [-0.27, 0.27]) body.add(cyl(0.035 + lv.damper * 0.009, 0.05 + lv.damper * 0.016, steel, -0.86, 0.24, z, 14));
-    const flame = mesh(new T3.ConeGeometry(0.09, 0.6, 12), new T3.MeshBasicMaterial({ color: '#ffb516', transparent: true, opacity: 0.9 }), -1.15, 0.42, 0); flame.rotation.z = Math.PI / 2; flame.castShadow = false; flame.visible = false; body.add(flame);
+    for (const z of [-0.27, 0.27]) body.add(cyl(0.03 + lv.damper * 0.007 + set.weight * 0.004, 0.03 + lv.damper * 0.01 + set.weight * 0.012, steel, -0.86, 0.24, z, 14));
     car.add(body); car.rotation.order = 'YZX';
     const mats = new Set(); car.traverse(o => { if (o.isMesh) { o.receiveShadow = false; mats.add(o.material); } });
-    return { group: car, body, wheels, flame, fade(v) { for (const m of mats) { if (m === flame.material) continue; m.transparent = v < 1; m.opacity = v; } } };
+    return { group: car, body, wheels, fade(v) { for (const m of mats) { m.transparent = v < 1; m.opacity = v; } } };
   }
 
+  /* A gloved hand that holds a car on the line, then lifts away. Sleeve matches the car. */
+  function buildHand(color) {
+    const g = new T3.Group(), w = mat('#ffffff', { roughness: 0.8 }), sl = mat(color, { roughness: 0.8 });
+    const limb = (r, a, b, m) => { const A = new T3.Vector3(...a), B = new T3.Vector3(...b), d = B.clone().sub(A), c = cyl(r, d.length(), m, 0, 0, 0, 14); c.position.copy(A).add(B).multiplyScalar(0.5); c.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), d.normalize()); g.add(c, mesh(new T3.SphereGeometry(r, 14, 10), m, ...a), mesh(new T3.SphereGeometry(r, 14, 10), m, ...b)); };
+    const palm = mesh(new T3.SphereGeometry(0.3, 20, 14), w, -0.1, 1.06, 0); palm.scale.set(1.15, 0.55, 1); g.add(palm);
+    for (const x of [-0.3, -0.1, 0.1]) { limb(0.075, [x, 1.02, 0.2], [x, 0.78, 0.36], w); limb(0.07, [x, 0.78, 0.36], [x, 0.44, 0.27], w); }
+    limb(0.085, [-0.1, 1.02, -0.2], [-0.06, 0.76, -0.36], w); limb(0.08, [-0.06, 0.76, -0.36], [-0.04, 0.44, -0.27], w);
+    limb(0.19, [-0.2, 1.12, 0], [-0.62, 1.5, 0], w); limb(0.27, [-0.66, 1.54, 0], [-2.4, 3.1, 0], sl);
+    g.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
+    return g;
+  }
   function buildBench() {
     const g = new T3.Group(), top = mat('#ffc916', { roughness: 0.5 });
     g.add(cyl(1.75, 0.16, top, 0, -0.08, 0, 64), cyl(1.85, 0.1, mat('#e5231b'), 0, -0.2, 0, 64), cyl(1.35, 0.02, mat('#ffffff'), 0, 0.005, 0, 64));
     return g;
   }
   function dispose(g) { g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } }); }
-  root.World = { buildWorld, buildCar, buildBench, dispose };
+  root.World = { buildWorld, buildCar, buildHand, buildBench, dispose };
 })(this);
