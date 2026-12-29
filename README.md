@@ -2,7 +2,7 @@
 
 A 3D toy-car racer built with three.js (r128). Race battery-powered mini cars round walled three-lane tracks, win coins, and spend them on parts. Plain HTML and JavaScript, no framework.
 
-Open `index.html` in a browser to play. Nothing to install, and it works offline.
+Play it at https://jtwebguy.github.io/lane-burner/, or open `index.html` in a browser. Nothing to install, and it works offline.
 
 ## How to play
 
