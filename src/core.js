@@ -205,10 +205,31 @@
     const p = laneAt(R.T, a.lane, a.dist), q = laneAt(R.T, b.lane, b.dist);
     return Math.abs(p.off - q.off) < 0.6 && Math.abs(p.lift - q.lift) < 0.6;
   }
-  function makeRace(def, levels, set, luck) {
+  /* Rivals keep pace. Each has a floor per track, follows the player's average part level from a
+     little behind, and never passes it. form rises by one when the player wins there and drops by
+     one when they lose; it closes the gap and sends the rivals back to the bench to retune.
+     Comet accepts a setup that shakes, Biscuit wants a calm one. */
+  const CREW = [{ name: 'Comet', gap: 0.7, shake: 0.4 }, { name: 'Biscuit', gap: 1.1, shake: 0.02 }];
+  const TRIES = [[1, 4, 5, 3], [1, 5, 5, 4], [2, 3, 2, 2], [2, 5, 2, 2], [2, 3, 1, 3], [3, 3, 1, 1], [3, 3, 2, 1], [3, 4, 2, 2], [3, 5, 1, 1], [3, 3, 1, 3], [4, 3, 1, 1], [4, 3, 1, 3]];
+  const seen = {};
+  function rivals(def, levels, form) {
+    const mean = PARTS.reduce((a, p) => a + levels[p.id], 0) / PARTS.length, key = def.id + mean.toFixed(2) + '/' + form;
+    if (seen[key]) return seen[key];
+    return seen[key] = CREW.map((who, i) => {
+      const [floor, base] = def.rivals[i], level = Math.max(floor, Math.min(mean - i * 0.1, mean - who.gap + form * 0.2)), lv = flat(level);
+      let set = setup(...base), run = practice(def, lv, set);
+      if (level > floor || form > 0) for (const t of TRIES) {
+        const s = setup(...t), r = practice(def, lv, s);
+        if (Math.max(r.shake.bend, r.shake.jump, r.shake.lane) <= who.shake && r.heat < 0.93 && r.charge > 0.4 && r.time < run.time) { set = s; run = r; }
+      }
+      return { name: who.name, level, levels: lv, set, time: run.time };
+    });
+  }
+  function makeRace(def, levels, set, form, luck) {
     const T = buildTrack(def), r = luck || (() => Math.random() * 2 - 1);
     const cars = [makeCar('You', 1, levels, set, true, r)];
-    ['Comet', 'Biscuit'].forEach((n, i) => cars.push(makeCar(n, i * 2, flat(def.rivals[i][0]), setup(...def.rivals[i][1]), false, r)));
+    rivals(def, levels, form || 0).forEach((q, i) => { const c = makeCar(q.name, i * 2, q.levels, q.set, false, r); c.releaseAt -= Math.min(5, form || 0) * 0.015; c.st.free *= 1 + r() * 0.02; if (r() > 0.8) { c.st.guide *= 0.42; c.st.jump *= 0.5; } // one race in ten, a roller comes loose
+      cars.push(c); });
     return { T, cars, time: 0, laps: def.laps, goal: def.laps * T.len };
   }
   function stepRace(R, dt) {
@@ -236,6 +257,6 @@
     return { time: t / PACE, top: c.topSpeed, peak: c.peak, shake: c.shake, heat: c.maxHeat, charge: c.charge };
   }
 
-  const api = { PACE, BRAKE, LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, over, overlapping, order, payout, practice };
+  const api = { PACE, BRAKE, LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, rivals, makeRace, stepRace, over, overlapping, order, payout, practice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

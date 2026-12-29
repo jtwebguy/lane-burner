@@ -1,15 +1,15 @@
 // Headless races: node tests/race.js
 // For each track and part level: how the neutral setup does, and the best setup there is.
 const C = require('../src/core.js'), assert = require('assert');
-function run(def, lv, set) {
-  const R = C.makeRace(def, lv, set);
+function run(def, lv, set, wins) {
+  const R = C.makeRace(def, lv, set, wins);
   while (!C.over(R) && R.time < 600) C.stepRace(R, 1 / 240);
   assert(C.over(R), def.id + ' never ended');
   return R;
 }
-function record(def, lv, set, n) {
+function record(def, lv, set, n, wins) {
   let win = 0, out = 0, rival = 0;
-  for (let i = 0; i < n; i++) { const R = run(def, lv, set); win += C.order(R)[0].isPlayer && !R.cars[0].out; out += R.cars[0].out; rival += R.cars[1].out + R.cars[2].out; }
+  for (let i = 0; i < n; i++) { const R = run(def, lv, set, wins); win += C.order(R)[0].isPlayer && !R.cars[0].out; out += R.cars[0].out; rival += R.cars[1].out + R.cars[2].out; }
   return `wins ${(win / n * 100).toFixed(0)}% off ${(out / n * 100).toFixed(0)}% rivals off ${(rival / n / 2 * 100).toFixed(0)}%`;
 }
 const pct = (o, q) => (q ? `heat ${Math.round(q.heat * 100)} battery ${Math.round(q.charge * 100)} ` : '') + Object.entries(o).map(([k, v]) => k + ' ' + Math.round(v * 100)).join(' ');
@@ -25,6 +25,7 @@ for (const def of C.TRACKS) {
     for (let i = 0; i < 625; i++) { const s = C.setup(1 + i % 5, 1 + (i / 5 | 0) % 5, 1 + (i / 25 | 0) % 5, 1 + (i / 125 | 0)), q = C.practice(def, lv, s); if (Math.max(...Object.values(q.peak)) < 1.02 && q.heat < 0.97 && q.charge > 0.33 && (!best || q.time < best.q.time)) best = { s, q }; }
     console.log(` L${l} neutral ${p.time.toFixed(1)}s ${pct(p.peak, p)} ${record(def, lv, mid, 20)}`);
     if (best) console.log(`    best ${Object.values(best.s).join('')} ${best.q.time.toFixed(1)}s ${pct(best.q.peak, best.q)} ${record(def, lv, best.s, 20)}`); else console.log('    no safe setup');
+    if (l > 2) for (const w of [0, 2, 4, 6]) console.log(`    form ${w}, rivals ${C.rivals(def, lv, w).map(r => r.level.toFixed(1) + ' ' + r.time.toFixed(1) + 's').join(' ')}: neutral ${record(def, lv, mid, 30, w)}` + (best ? ` | best ${record(def, lv, best.s, 30, w)}` : ''));
   }
 }
 

@@ -11,6 +11,7 @@ You hold your car on the line and let go at zero: press Space, tap the button or
 - **Set it up (free):** gear ratio, wing angle, roller angle, damper weight. Every setting gives something and costs something.
 - **Practice readout:** shows how close the car gets to its limit in bends, jumps and the lane changer on the chosen track.
 - **Buy parts:** motor, gears and bearings, tires, guide rollers, aero kit, mass damper, battery. Five levels each.
+- **Rivals keep up.** They upgrade as you do, get closer and retune when you win on a track, and ease off when you lose. The garage shows their practice times.
 - **Winner takes all.** Second and third earn nothing, and leaving the track puts you out.
 - **Win and celebrate:** champagne, a chequered flag and confetti. Press Space or tap to skip to the prize money.
 - **Tracks:** Tatami Oval, Rooftop Twist, Harbor Eight, Midnight Grand Prix, and Workshop Enduro, nine long laps that drain batteries and burn out motors. Winning one opens the next.

@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id), T3 = THREE, C = Core, W = World;
   const PAINT = ['#e5231b', '#1f6bff', '#ffc916', '#12a05c', '#ff6a1a', '#8a35d6', '#20263c'];
   const KEY = 'lane-burner-1', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fresh = () => ({ rules: 3, coins: 0, lv: C.flat(0), set: C.setup(3, 3, 3, 3), paint: PAINT[0], track: 0, open: 1, best: {}, mute: false });
+  const fresh = () => ({ rules: 3, coins: 0, lv: C.flat(0), set: C.setup(3, 3, 3, 3), paint: PAINT[0], track: 0, open: 1, best: {}, form: {}, mute: false });
   let save = fresh();
   const accept = o => {
     if (o && o.rules !== 3) { o.best = {}; o.rules = 3; } // race length and pace changed
@@ -77,7 +77,7 @@
     }).join('');
     $('setup').innerHTML = C.SETUP.map(q => `<div class="dial" role="group" aria-label="${q.name}, 1 ${q.low}, 5 ${q.high}"><strong>${q.name}</strong><div class="steps">${[1, 2, 3, 4, 5].map(n => `<button data-q="${q.id}" data-n="${n}" aria-pressed="${save.set[q.id] === n}">${n}</button>`).join('')}</div><div class="ends"><span>${q.low}</span><span>${q.high}</span></div></div>`).join('');
     const t = C.practice(C.TRACKS[save.track], save.lv, save.set);
-    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 5)} km/h, ${t.charge < 0.3 || t.heat >= 1 && C.TRACKS[save.track].endurance ? 'but it will not reach the finish' : secs(t.time) + ' if it stays on'}.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer']].map(([k, n]) => {
+    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 5)} km/h, ${t.charge < 0.3 || t.heat >= 1 && C.TRACKS[save.track].endurance ? 'but it will not reach the finish' : secs(t.time) + ' if it stays on'}.<br><b>Rivals:</b> ${C.rivals(C.TRACKS[save.track], save.lv, save.form[C.TRACKS[save.track].id] || 0).map(r => `${r.name} ${secs(r.time)}, level ${r.level.toFixed(1)}`).join('. ')}.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer']].map(([k, n]) => {
       const p = t.peak[k], w = t.shake[k], i = w >= 1 ? 3 : w > 0.45 ? 2 : p > 0.9 ? 1 : 0;
       return `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, p < 1 ? p * 0.7 : 0.7 + w * 0.3)})"></i></div><em>${['Steady', 'Near the limit', 'Risky', 'Flies off'][i]}</em></div>`;
     }).join('') + (C.TRACKS[save.track].endurance ? [['Motor heat', t.heat, t.heat >= 1 ? 3 : t.heat > 0.92 ? 2 : t.heat > 0.8 ? 1 : 0, ['Cool enough', 'Hot', 'Risky', 'Burns out']], ['Battery left', Math.max(0, t.charge), t.charge < 0.3 ? 3 : t.charge < 0.36 ? 2 : t.charge < 0.5 ? 1 : 0, ['Lasts', 'Low', 'Risky', 'Goes flat']]].map(([n, v, i, w]) => `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, v)})"></i></div><em>${w[i]}</em></div>`).join('') : '');
@@ -107,14 +107,14 @@
   /* ---------- race ---------- */
   function startRace() {
     audio(); clearRace(); if (bench) scene.remove(bench); if (show) { scene.remove(show.group); W.dispose(show.group); show = null; }
-    const def = C.TRACKS[save.track]; race = C.makeRace(def, save.lv, save.set);
+    const def = C.TRACKS[save.track]; race = C.makeRace(def, save.lv, save.set, save.form[def.id] || 0);
     world = W.buildWorld(race.T); linear(world.group); scene.add(world.group);
     scene.background = new T3.Color(def.sky); scene.fog = new T3.Fog(scene.background.clone().convertSRGBToLinear(), 70, 210);
     hemi.intensity = world.look.amb; sun.intensity = world.look.power; sun.color.set(world.look.sun); setSun(26);
     const rival = PAINT.filter(c => c !== save.paint);
     race.cars.forEach((c, i) => {
       c.color = i ? rival[i === 1 ? 0 : 2] : save.paint;
-      const m = W.buildCar(c.color, c.levels, c.set); linear(m.group); scene.add(m.group); cars3.push(m); m.roll = 0; m.air = 0;
+      const m = W.buildCar(c.color, Object.fromEntries(Object.entries(c.levels).map(([k, v]) => [k, Math.min(5, Math.round(v))])), c.set); linear(m.group); scene.add(m.group); cars3.push(m); m.roll = 0; m.air = 0;
       m.smoke = W.buildSmoke(); linear(m.smoke.group); scene.add(m.smoke.group); m.hand = W.buildHand(c.color); linear(m.hand); scene.add(m.hand);
     });
     mode = 'race'; count = 4.2; acc = 0; endWait = 0; falseStarts = 0; race.cars[0].releaseAt = Infinity; $('letGo').hidden = false; $('letGo').classList.remove('now'); paused = false; cueT = 0; race.shown = -1;
@@ -181,10 +181,11 @@
     while (!C.over(race)) C.stepRace(race, 1 / 240);
     const me = race.cars[0], def = race.T.def, ord = C.order(race), place = ord.indexOf(me), won = place === 0 && !me.out, pay = C.payout(def, won);
     const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length;
+    save.form[def.id] = Math.max(0, Math.min(6, (save.form[def.id] || 0) + (won ? 1 : -1)));
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();
     mode = 'done'; $('hud').hidden = true; $('results').hidden = false; $('again').dataset.i = i;
     $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? { motor: 'Motor burned out', battery: 'Battery flat' }[me.why] || 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
-    $('resNote').textContent = me.out ? WHY[me.why] : unlock ? C.TRACKS[i + 1].name + ' is now open.' : place ? 'You need more speed: buy parts, or trade some grip for pace.' : isBest ? 'A new best time.' : 'That setup works.';
+    $('resNote').textContent = me.out ? WHY[me.why] : unlock ? C.TRACKS[i + 1].name + ' is now open.' : place ? 'You need more speed: buy parts, or trade some grip for pace.' : isBest ? 'A new best time. The others are back at their benches.' : 'The others will be quicker next time.';
     $('resList').innerHTML = ord.map((c, k) => `<li class="${c === me ? 'me' : ''}"><span>${k + 1}</span><span>${c.name}</span><span>${c.finish ? secs(c.finish) : (c.why === 'motor' ? 'Burned out, lap ' : c.why === 'battery' ? 'Flat, lap ' : 'Off, lap ') + (Math.floor(c.dist / race.T.len) + 1)}</span></li>`).join('');
     $('resPay').innerHTML = `<dt>Your release</dt><dd>${me.releaseAt.toFixed(2)} s</dd><dt>${won ? 'Prize' : 'Prize, winner only'}</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
     $('toGarage').textContent = won ? 'Spend it' : 'Garage'; $('toGarage').focus();
