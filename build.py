@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Assemble Lane Burner from src/.
+
+  index.html              open it directly, or host the folder (three.js from vendor/)
+  build/lane-burner.html  one self-contained file (three.js from cdnjs, fonts inlined)
+"""
+import base64, pathlib, re
+
+root = pathlib.Path(__file__).parent
+src = lambda n: (root / "src" / n).read_text(encoding="utf-8")
+TITLE = "Lane Burner"
+ABOUT = ("A 3D toy-car racing game. Pick a track, hold the gas, ease off before the bends, and spend prize coins "
+         "on motor, tyre and roller upgrades between races. Bright kit-box colours, three-lane walled track, "
+         "in the spirit of battery-powered 4WD mini racers.")
+VIEW = '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+
+index = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+{VIEW}
+<title>{TITLE}</title>
+<meta name="description" content="{ABOUT}">
+<style>
+{src('fonts.css')}</style>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+{src('body.html')}
+<script src="vendor/three.min.js"></script>
+<script src="src/core.js"></script>
+<script src="src/world.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
+"""
+(root / "index.html").write_text(index, encoding="utf-8")
+
+inline = lambda m: "url(data:font/woff2;base64," + base64.b64encode((root / m[1]).read_bytes()).decode() + ")"
+fonts = re.sub(r"url\((fonts/[^)]+)\)", inline, src("fonts.css"))
+page = f"""<title>{TITLE}</title>
+<meta name="claude:search" content="{ABOUT}">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+{fonts}{src('style.css')}</style>
+{src('body.html')}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{src('core.js')}</script>
+<script>
+{src('world.js')}</script>
+<script>
+{src('main.js')}</script>
+"""
+(root / "build").mkdir(exist_ok=True)
+(root / "build" / "lane-burner.html").write_text(page, encoding="utf-8")
+print("wrote index.html and build/lane-burner.html")

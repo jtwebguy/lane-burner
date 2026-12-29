@@ -1,0 +1,184 @@
+/* Lane Burner world: turns a track from core.js into three.js scenery, and builds the cars. */
+(function (root) {
+  'use strict';
+  const T3 = root.THREE, C = root.Core;
+  const mat = (color, o) => new T3.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.05 }, o));
+  const mesh = (geo, m, x, y, z) => { const a = new T3.Mesh(geo, m); a.position.set(x || 0, y || 0, z || 0); a.castShadow = a.receiveShadow = true; return a; };
+  const box = (w, h, d, m, x, y, z) => mesh(new T3.BoxGeometry(w, h, d), m, x, y, z);
+  const cyl = (r, h, m, x, y, z, n, r2) => mesh(new T3.CylinderGeometry(r2 === undefined ? r : r2, r, h, n || 20), m, x, y, z);
+  function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+
+  const LOOK = {
+    tatami: { walls: ['#e5231b', '#1539c4', '#18a05a'], floor: '#f4f4f1', sun: '#fff1d2', power: 1.0, amb: 0.75, edge: '#e5231b' },
+    rooftop: { walls: ['#1539c4', '#ff8a1c', '#1539c4'], floor: '#f7f8fa', sun: '#ffffff', power: 1.1, amb: 0.75, edge: '#1539c4' },
+    harbor: { walls: ['#0c7f8c', '#ffc916', '#e5231b'], floor: '#fbf3e8', sun: '#ffc488', power: 1.15, amb: 0.65, edge: '#0c7f8c' },
+    grandprix: { walls: ['#ff3d6e', '#ffc916', '#27c5ff'], floor: '#c9cee6', sun: '#aebcff', power: 0.55, amb: 0.5, edge: '#ff3d6e' }
+  };
+
+  function groundTexture(id) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'), r = rng(7);
+    const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    if (id === 'tatami') {
+      [[0, 0, 512, 256], [0, 256, 256, 256], [256, 256, 256, 256]].forEach(([x, y, w, h], i) => {
+        fill(['#cdb878', '#c4ae6b', '#d2bf83'][i], x, y, w, h);
+        for (let k = 0; k < 512; k += 4) { g.fillStyle = r() > 0.5 ? '#b59d5a55' : '#e3d29a55'; i ? g.fillRect(x + (k % w), y, 2, h) : g.fillRect(x, y + (k % h), w, 2); }
+        g.strokeStyle = '#2d5140'; g.lineWidth = 12; g.strokeRect(x, y, w, h);
+      });
+    } else if (id === 'rooftop') {
+      fill('#8c9ea8', 0, 0, 512, 512);
+      for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? '#7c8e9966' : '#a4b4bd66'; g.fillRect(r() * 512, r() * 512, 3, 3); }
+      g.strokeStyle = '#6c7f8a'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512);
+    } else if (id === 'harbor') {
+      for (let i = 0; i < 8; i++) {
+        fill(['#b46f4c', '#a96544', '#bd7a56', '#a35f40'][i % 4], 0, i * 64, 512, 64);
+        for (let k = 0; k < 26; k++) fill('#8a4d3240', r() * 512, i * 64 + r() * 62, 60 + r() * 140, 2);
+        fill('#5d3222', 0, i * 64, 512, 4); fill('#5d3222', (i * 197) % 512, i * 64, 4, 64);
+      }
+    } else {
+      fill('#272b47', 0, 0, 512, 512);
+      for (let i = 0; i < 3000; i++) { g.fillStyle = r() > 0.5 ? '#1e213a80' : '#383d6080'; g.fillRect(r() * 512, r() * 512, 3, 3); }
+      fill('#3b4170', 0, 252, 512, 8); fill('#3b4170', 252, 0, 8, 512);
+    }
+    const t = new T3.CanvasTexture(c); t.wrapS = t.wrapT = T3.RepeatWrapping; t.anisotropy = 8; t.encoding = T3.sRGBEncoding;
+    return t;
+  }
+
+  // Sweep a closed U profile along one lane for a full lap.
+  function laneMesh(T, lane, look) {
+    const W = C.LANE_W / 2 - 0.005, t = 0.085, H = 0.42, n = Math.round(T.len / 0.45);
+    const prof = [[-W, -0.12], [-W, H], [-W + t, H], [-W + t, 0], [W - t, 0], [W - t, H], [W, H], [W, -0.12], [-W, -0.12]];
+    const wall = new T3.Color(look.walls[lane]).convertSRGBToLinear(), floor = new T3.Color(look.floor).convertSRGBToLinear();
+    const pos = [], col = [], idx = [], rows = [];
+    for (let i = 0; i <= n; i++) {
+      const s = i === n ? T.len - 1e-4 : i / n * T.len, p = C.at(T, s), r = C.ribbon(lane, s);
+      rows.push([p.x, p.y + r[1], p.z, -Math.sin(p.h), Math.cos(p.h), r[0]]);
+    }
+    for (let f = 0; f < prof.length - 1; f++) {
+      const base = pos.length / 3, c = f === 3 ? floor : wall;
+      for (const [x, y, z, nx, nz, off] of rows) for (const [o, h] of [prof[f], prof[f + 1]]) {
+        pos.push(x + nx * (off + o), y + h, z + nz * (off + o)); col.push(c.r, c.g, c.b);
+      }
+      for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new T3.BufferGeometry();
+    g.setAttribute('position', new T3.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new T3.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return mesh(g, new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, side: T3.DoubleSide }));
+  }
+
+  // Oversized everyday things around the track keep the toy scale.
+  const PROPS = {
+    tatami: [
+      r => { const g = new T3.Group(), m = mat(['#f6f1e4', '#2f6f63', '#d9563f'][r() * 3 | 0]); g.add(cyl(2.1, 4.4, m, 0, 2.2, 0, 28, 2.4)); const h = mesh(new T3.TorusGeometry(1.2, 0.3, 10, 24), m, 2.5, 2.3, 0); g.add(h, cyl(2.15, 0.1, mat('#5a2f18'), 0, 4.38, 0, 28)); return g; },
+      r => { const g = new T3.Group(), cs = ['#e5231b', '#1539c4', '#ffc916', '#18a05a', '#f1e9d8']; let y = 0; for (let i = 0; i < 3 + r() * 3; i++) { const h = 0.7 + r() * 0.7, b = new T3.Group(); b.add(box(7, h, 5, mat(cs[r() * 5 | 0])), box(6.8, h * 0.72, 4.9, mat('#fffaf0'), 0.2, 0, 0.12)); b.position.y = y + h / 2; b.rotation.y = r() * 0.5; y += h; g.add(b); } return g; },
+      r => { const g = new T3.Group(), p = new T3.Group(); p.add(cyl(0.42, 12, mat('#ffc916'), 0, 0, 0, 6), cyl(0.42, 1.4, mat('#f0cfa0'), 0, 6.7, 0, 6, 0.1), cyl(0.43, 0.8, mat('#ff8fa0'), 0, -6.3, 0, 12)); p.rotation.z = Math.PI / 2; p.position.y = 0.4; g.add(p); return g; },
+      r => { const g = new T3.Group(), c = mesh(new T3.SphereGeometry(3.4, 24, 14), mat(['#c33a4d', '#31598f', '#6a8f4e'][r() * 3 | 0], { roughness: 0.95 }), 0, 1, 0); c.scale.set(1.2, 0.36, 1.2); g.add(c); return g; }],
+    rooftop: [
+      () => { const g = new T3.Group(), w = mat('#e9edf0'); g.add(box(6, 4.4, 3.4, w, 0, 2.5, 0), cyl(1.6, 0.2, mat('#39464e'), -1, 2.6, 1.75), box(5.6, 0.4, 3, mat('#5e6e78'), 0, 0.2, 0)); g.children[1].rotation.x = Math.PI / 2; return g; },
+      r => { const g = new T3.Group(); g.add(box(6, 1.6, 2.4, mat('#a5583a'), 0, 0.8, 0)); for (let i = 0; i < 5; i++) { const s = 0.9 + r() * 0.6; g.add(mesh(new T3.IcosahedronGeometry(s, 1), mat(r() > 0.5 ? '#3f8f4d' : '#5cab55', { flatShading: true }), -2.4 + i * 1.2, 1.9 + s * 0.4, r() - 0.5)); } return g; },
+      () => { const g = new T3.Group(), s = mat('#62717a'); for (const [x, z] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) g.add(cyl(0.18, 4, s, x, 2, z, 8)); g.add(cyl(2.7, 4.6, mat('#c98b55'), 0, 6.2, 0, 24), cyl(2.9, 1.7, mat('#8b4f36'), 0, 9.3, 0, 24, 0.1)); return g; }],
+    harbor: [
+      r => { const g = new T3.Group(), cs = ['#e5231b', '#1539c4', '#0c7f8c', '#ffc916', '#f3efe6']; for (let i = 0; i < 1 + r() * 2.4; i++) { const m = mat(cs[r() * 5 | 0]), b = new T3.Group(); b.add(box(9, 3.4, 3.6, m)); for (let k = -4; k <= 4; k++) b.add(box(0.28, 3.1, 3.8, m, k, 0, 0)); b.position.set(r() - 0.5, 1.7 + i * 3.45, 0); g.add(b); } return g; },
+      () => { const g = new T3.Group(), m = mat('#2b3547'); g.add(cyl(0.75, 1.9, m, 0, 0.95, 0), cyl(1.15, 0.6, m, 0, 2, 0)); return g; },
+      () => { const g = new T3.Group(), m = mat('#d9a566'), d = mat('#a87541'); g.add(box(2.8, 2.8, 2.8, m, 0, 1.4, 0), box(2.95, 0.4, 2.95, d, 0, 0.25, 0), box(2.95, 0.4, 2.95, d, 0, 2.6, 0)); return g; }],
+    grandprix: [
+      () => { const g = new T3.Group(), s = mat('#8b93bb'); g.add(cyl(0.28, 13, s, 0, 6.5, 0, 8), box(4, 1.7, 0.5, s, 0, 13, 0)); for (let i = 0; i < 6; i++) g.add(mesh(new T3.SphereGeometry(0.36, 10, 8), mat('#fff', { emissive: '#fff3c4', emissiveIntensity: 1.4 }), -1.3 + (i % 3) * 1.3, 12.6 + (i / 3 | 0) * 0.8, 0.35)); return g; },
+      r => { const g = new T3.Group(), cs = ['#ff3d6e', '#ffc916', '#27c5ff', '#f4f5ff', '#7dde6a']; for (let i = 0; i < 4; i++) { g.add(box(11, 1, 1.5, mat('#4a5186'), 0, 0.5 + i, -i * 1.5)); for (let k = 0; k < 9; k++) if (r() > 0.2) { const m = mat(cs[r() * 5 | 0]); g.add(cyl(0.34, 0.8, m, -4.8 + k * 1.2, 1.4 + i, -i * 1.5, 8), mesh(new T3.SphereGeometry(0.28, 8, 6), mat('#e8b58f'), -4.8 + k * 1.2, 2.05 + i, -i * 1.5)); } } return g; },
+      r => { const g = new T3.Group(), c = ['#ff3d6e', '#27c5ff', '#ffc916'][r() * 3 | 0]; const a = mesh(new T3.TorusGeometry(2.6, 0.2, 8, 32), mat(c, { emissive: c, emissiveIntensity: 0.9 }), 0, 3.4, 0); g.add(a, cyl(0.2, 1.2, mat('#8b93bb'), 0, 0.5, 0, 8)); return g; }]
+  };
+
+  function banner(text, bg, fg) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 170;
+    const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 170);
+    g.fillStyle = fg; g.font = '104px "Dela Gothic One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 92);
+    const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t;
+  }
+
+  function buildWorld(T) {
+    const id = T.def.id, look = LOOK[id], g = new T3.Group(), r = rng(id.length * 977 + 13);
+    const xs = T.x, zs = T.z, cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const tex = groundTexture(id); tex.repeat.set(16, 16);
+    const ground = mesh(new T3.PlaneGeometry(420, 420), new T3.MeshStandardMaterial({ map: tex, roughness: 0.95 }), cx, -0.13, cz);
+    ground.rotation.x = -Math.PI / 2; ground.castShadow = false; g.add(ground);
+    for (let l = 0; l < 3; l++) g.add(laneMesh(T, l, look));
+    const near = (x, z, skip) => { let m = 1e9; for (let i = 0; i < T.N; i += 3) if (!skip || !skip(i)) m = Math.min(m, Math.hypot(xs[i] - x, zs[i] - z)); return m; };
+    // Pillars under raised track, never through a lower stretch.
+    const pm = mat(look.edge);
+    for (let i = 0; i < T.N; i += 12) if (T.y[i] > 0.5 && near(xs[i], zs[i], k => Math.min(Math.abs(k - i), T.N - Math.abs(k - i)) < 60) > 3.2)
+      for (const o of [-1.5, 1.5]) g.add(box(0.28, T.y[i], 0.28, pm, xs[i] - Math.sin(T.h[i]) * o, T.y[i] / 2 - 0.13, zs[i] + Math.cos(T.h[i]) * o));
+    // Chequered start line and gantry
+    const p0 = C.at(T, 0), start = new T3.Group();
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 9; b++) if ((a + b) % 2) { const q = box(0.4, 0.012, 0.4, mat('#101322'), 0.6 + a * 0.4, 0.01, (b - 4) * 0.42); q.castShadow = false; start.add(q); }
+    const beam = [mat(look.edge), mat(look.edge), mat(look.edge), mat(look.edge)];
+    const face = new T3.MeshStandardMaterial({ map: banner('LANE BURNER', '#e5231b', '#ffffff'), roughness: 0.6, emissive: '#fff', emissiveMap: null, emissiveIntensity: 0 });
+    start.add(mesh(new T3.BoxGeometry(0.35, 1.3, 7.4), [face, face, beam[0], beam[0], beam[0], beam[0]], 1, 4.6, 0), box(0.4, 5.2, 0.4, beam[0], 1, 2.5, -3.4), box(0.4, 5.2, 0.4, beam[0], 1, 2.5, 3.4));
+    start.position.set(p0.x, p0.y, p0.z); start.rotation.y = -p0.h; g.add(start);
+    // Props
+    const x0 = Math.min(...xs) - 26, x1 = Math.max(...xs) + 26, z0 = Math.min(...zs) - 26, z1 = Math.max(...zs) + 26, placed = [], kinds = PROPS[id];
+    for (let i = 0; i < 900 && placed.length < 46; i++) {
+      const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), d = near(x, z);
+      if (d < 9.5 || d > 32 || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 12)) continue;
+      const o = kinds[placed.length % kinds.length](r);
+      o.position.set(x, -0.13, z); o.rotation.y = id === 'harbor' ? (r() > 0.5 ? 0 : Math.PI / 2) : r() * 6.28; g.add(o); placed.push([x, z]);
+    }
+    // Trackside camera spots
+    const spots = [];
+    for (let s = 14; s < T.len; s += 30) {
+      const p = C.at(T, s); let best = null;
+      for (const o of [6, -6, 5, -5]) { const x = p.x - Math.sin(p.h) * o, z = p.z + Math.cos(p.h) * o, d = near(x, z); if (!best || d > best[3] + 0.2) best = [x, p.y + 3.4, z, d]; }
+      spots.push(new T3.Vector3(best[0], best[1], best[2]));
+    }
+    return { group: g, look, spots, center: new T3.Vector3(cx, 0, cz) };
+  }
+
+  /* An original open-wheeled wedge. Bought parts show on the car. */
+  function buildCar(paint, lv) {
+    const car = new T3.Group(), body = new T3.Group(), wheels = [];
+    const P = mat(paint, { roughness: 0.25, metalness: 0.15 }), dark = mat('#1a1e2e'), white = mat('#ffffff', { roughness: 0.3 });
+    const glass = mat('#12305e', { roughness: 0.08, metalness: 0.4 }), steel = mat('#c6ccda', { metalness: 0.7, roughness: 0.3 }), gold = mat('#ffc916', { metalness: 0.35, roughness: 0.3 });
+    const extrude = (pts, w, m, y) => {
+      const s = new T3.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) s.lineTo(q[0], q[1]);
+      const e = new T3.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 }); e.translate(0, y || 0, -w / 2); return mesh(e, m);
+    };
+    body.add(box(1.5, 0.07, 0.36, dark, 0, 0.13, 0));
+    body.add(extrude([[-0.62, 0.18], [0.78, 0.18], [0.8, 0.22], [0.36, 0.36], [0.1, 0.42], [-0.5, 0.45], [-0.66, 0.4]], 0.34, P));
+    for (const z of [-0.25, 0.25]) { body.add(extrude([[-0.28, 0.16], [0.3, 0.16], [0.26, 0.28], [-0.1, 0.35], [-0.3, 0.33]], 0.13, P).translateZ(z)); body.add(box(0.03, 0.11, 0.1, dark, 0.29, 0.22, z)); }
+    const can = mesh(new T3.SphereGeometry(0.2, 20, 12), glass, 0.06, 0.42, 0); can.scale.set(1.5, 0.75, 0.72); body.add(can);
+    const st = extrude([[0.1, 0.0], [0.66, -0.17], [0.66, -0.155], [0.1, 0.015]], 0.09, white, 0.445); body.add(st);
+    body.add(box(0.36, 0.018, 0.1, white, -0.42, 0.475, 0));
+    const wing = 0.5 + lv.gears * 0.018;
+    body.add(box(0.2, 0.03, wing, P, -0.66, 0.62, 0), box(0.24, 0.13, 0.025, white, -0.66, 0.62, wing / 2), box(0.24, 0.13, 0.025, white, -0.66, 0.62, -wing / 2), box(0.05, 0.2, 0.05, dark, -0.62, 0.52, 0.12), box(0.05, 0.2, 0.05, dark, -0.62, 0.52, -0.12));
+    // Motor pod grows with motor level
+    const mh = 0.05 + lv.motor * 0.014; body.add(cyl(0.07 + lv.motor * 0.006, 0.24, lv.motor > 2 ? gold : steel, -0.36, 0.45 + mh, 0, 16)); body.children[body.children.length - 1].rotation.z = Math.PI / 2;
+    for (let i = 0; i < lv.battery; i++) body.add(box(0.05, 0.03, 0.2, gold, -0.12 - i * 0.07, 0.455, 0));
+    // Wheels
+    const rub = lv.tyres > 0 ? mat(['', '#23262f', '#0b5cff', '#ff7a00', '#e5231b', '#14b36b'][lv.tyres], { roughness: 0.9 }) : mat('#2b2e38', { roughness: 0.95 });
+    for (const [x, r] of [[0.5, 0.185], [-0.47, 0.215]]) for (const z of [-0.42, 0.42]) {
+      const w = new T3.Group(), tw = 0.17 + lv.tyres * 0.008, tyre = cyl(r, tw, rub, 0, 0, 0, 26), hub = cyl(r * 0.6, tw + 0.02, white, 0, 0, 0, 6), cap = cyl(r * 0.18, tw + 0.05, steel, 0, 0, 0, 10);
+      for (const q of [tyre, hub, cap]) { q.rotation.x = Math.PI / 2; w.add(q); }
+      w.position.set(x, r, z); w.userData.r = r; wheels.push(w); car.add(w);
+      body.add(box(0.05, 0.05, 0.3, steel, x, r, z * 0.6));
+    }
+    // Bumpers and guide rollers
+    const rm = [mat('#e8ecf5'), mat('#1539c4'), mat('#18a05a'), mat('#e5231b'), steel, gold][lv.rollers];
+    for (const x of [0.8, -0.84]) {
+      body.add(box(0.1, 0.035, 0.92, dark, x, 0.17, 0));
+      for (const z of [-0.47, 0.47]) { body.add(cyl(0.085 + lv.rollers * 0.006, 0.05, rm, x, 0.21, z, 20), cyl(0.02, 0.12, steel, x, 0.22, z, 8)); if (lv.rollers > 2) body.add(cyl(0.075, 0.04, rm, x, 0.33, z, 20), cyl(0.02, 0.14, steel, x, 0.27, z, 8)); }
+    }
+    if (lv.damper) for (const z of [-0.27, 0.27]) body.add(cyl(0.035 + lv.damper * 0.009, 0.05 + lv.damper * 0.016, steel, -0.86, 0.24, z, 14));
+    const flame = mesh(new T3.ConeGeometry(0.09, 0.6, 12), new T3.MeshBasicMaterial({ color: '#ffb516', transparent: true, opacity: 0.9 }), -1.15, 0.42, 0); flame.rotation.z = Math.PI / 2; flame.castShadow = false; flame.visible = false; body.add(flame);
+    car.add(body); car.rotation.order = 'YZX';
+    const mats = new Set(); car.traverse(o => { if (o.isMesh) { o.receiveShadow = false; mats.add(o.material); } });
+    return { group: car, body, wheels, flame, fade(v) { for (const m of mats) { if (m === flame.material) continue; m.transparent = v < 1; m.opacity = v; } } };
+  }
+
+  function buildBench() {
+    const g = new T3.Group(), top = mat('#ffc916', { roughness: 0.5 });
+    g.add(cyl(1.75, 0.16, top, 0, -0.08, 0, 64), cyl(1.85, 0.1, mat('#e5231b'), 0, -0.2, 0, 64), cyl(1.35, 0.02, mat('#ffffff'), 0, 0.005, 0, 64));
+    return g;
+  }
+  function dispose(g) { g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } }); }
+  root.World = { buildWorld, buildCar, buildBench, dispose };
+})(this);

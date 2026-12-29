@@ -1,0 +1,51 @@
+<canvas id="view" aria-label="3D race view"></canvas>
+
+<div id="hud" hidden>
+  <div class="plate" id="posPlate"><b id="pos">1st</b><span id="lap">Lap 1 of 3</span></div>
+  <div class="plate" id="clockPlate"><b id="clock">0:00.0</b><span id="bestLine"></span></div>
+  <canvas id="map" width="300" height="200" aria-hidden="true"></canvas>
+  <p id="cue" role="status"></p>
+  <div id="dash">
+    <div class="meter"><label>Speed <b id="spd">0</b> km/h</label><div class="bar" id="spdBar"><i></i><u></u></div></div>
+    <div class="meter"><label>Wobble</label><div class="bar" id="wobBar"><i></i></div></div>
+    <div class="meter"><label>Turbo</label><div class="bar" id="turBar"><i></i></div></div>
+  </div>
+  <button class="pad" id="padTurbo">Turbo</button>
+  <button class="pad" id="padGas">Gas</button>
+  <div id="tools"><button id="camBtn">Camera</button><button id="muteBtn">Sound on</button><button id="pauseBtn">Pause</button></div>
+</div>
+
+<main id="garage">
+  <header>
+    <h1>Lane Burner</h1>
+    <p id="wallet" aria-live="polite"><i class="coin"></i><b id="coins">0</b></p>
+  </header>
+  <section id="raceSide">
+    <h2>Pick a track</h2>
+    <div id="tracks"></div>
+    <button class="go" id="goBtn">Race</button>
+    <p class="keys">Hold <kbd>Space</kbd> or <kbd>↑</kbd> for gas, <kbd>Shift</kbd> for turbo, <kbd>C</kbd> to switch camera. On a touch screen, use the two round pads. Walls do the steering: ease off when your speed passes the red mark.</p>
+  </section>
+  <section id="shopSide">
+    <h2>Tune your car</h2>
+    <div id="parts"></div>
+    <div id="paint"><span>Paint</span><div id="swatches"></div></div>
+    <button class="plain" id="resetBtn">Start over</button>
+  </section>
+</main>
+
+<div class="sheet" id="results" role="dialog" aria-modal="true" aria-labelledby="resTitle" hidden>
+  <div class="card">
+    <h2 id="resTitle"></h2>
+    <p id="resNote"></p>
+    <ol id="resList"></ol>
+    <dl id="resPay"></dl>
+    <div class="row"><button class="go" id="toGarage">Spend it</button><button class="plain" id="again">Race again</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="pause" role="dialog" aria-modal="true" aria-label="Paused" hidden>
+  <div class="card"><h2>Paused</h2>
+    <div class="row"><button class="go" id="resume">Resume</button><button class="plain" id="quit">Leave race</button></div>
+  </div>
+</div>
