@@ -92,11 +92,11 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
 
 @media(max-width:1180px){
  #garage{display:block;overflow-y:auto;pointer-events:auto}
- #garage section{max-height:none;width:auto}
+ #garage section{max-height:none;width:auto;overflow:visible}
  #raceSide{margin-top:max(200px,32vh)}#setupSide,#shopSide{margin-top:12px}
 }
 @media(min-width:760px) and (max-width:1180px){
- #garage{display:grid;grid-template:auto auto 1fr/1fr 1fr;gap:0 12px;align-content:start}
+ #garage{display:grid;grid-template:auto max-content 1fr/1fr 1fr;gap:0 12px;align-content:start}
  #raceSide{grid-area:2/1}#setupSide{grid-area:3/1;align-self:start;justify-self:stretch}#shopSide{grid-area:2/2/4/3;margin-top:max(200px,32vh)}
 }
 @media(max-width:620px){

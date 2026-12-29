@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const LANE_W = 1.3, STEP = 0.25, G = 9;
+  const PACE = 2.3;              // physics seconds per real second: small cars look fast
   const ZONE = [5, 25];          // lane-changer section, in units after the start line
   const BRIDGE_H = 1.35;
 
@@ -15,19 +16,19 @@
   };
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
-    { id: 'tatami', name: 'Tatami Oval', note: 'Four easy corners and one small bump.', laps: 3,
+    { id: 'tatami', name: 'Tatami Oval', note: 'Four easy corners and one small bump.', laps: 6,
       prize: [180, 100, 50], rivals: RIVALS.tatami,
       pts: [[0, 0, 8], [52, 0, 8], [52, 24, 8], [0, 24, 8]], hills: [[2, 0.5, 15, 1.1]],
       floor: '#c9b478', sky: '#f3e6c4' },
-    { id: 'rooftop', name: 'Rooftop Twist', note: 'Tight linked bends that test the guide rollers.', laps: 3,
+    { id: 'rooftop', name: 'Rooftop Twist', note: 'Tight linked bends that test the guide rollers.', laps: 6,
       prize: [280, 150, 80], rivals: RIVALS.rooftop,
       pts: [[0, 0, 7], [58, 0, 8], [58, 32, 7], [37, 32, 6], [37, 16, 6], [19, 16, 6], [19, 32, 6], [0, 32, 6]],
       hills: [[0, 0.8, 13, 1.1]], floor: '#8fa3ad', sky: '#bfe0ee' },
-    { id: 'harbor', name: 'Harbor Eight', note: 'A figure eight with a tall overpass and a sharp jump.', laps: 3,
+    { id: 'harbor', name: 'Harbor Eight', note: 'A figure eight with a tall overpass and a sharp jump.', laps: 6,
       prize: [420, 230, 120], rivals: RIVALS.harbor,
       pts: [[0, 0, 8], [66, 0, 8], [66, 26, 8], [41, 26, 8], [41, -26, 8], [0, -26, 8]],
       hills: [[3, 0.5, 34, 3.2], [4, 0.5, 13, 1.2]], floor: '#c77f5a', sky: '#ffd2a8' },
-    { id: 'grandprix', name: 'Midnight Grand Prix', note: 'Long straights, big jumps, six linked bends.', laps: 3,
+    { id: 'grandprix', name: 'Midnight Grand Prix', note: 'Long straights, big jumps, six linked bends.', laps: 6,
       prize: [700, 380, 200], rivals: RIVALS.grandprix,
       pts: [[0, 0, 8], [84, 0, 9], [84, 42, 8], [61, 42, 6.5], [61, 17, 6.5], [41, 17, 6.5], [41, 42, 6.5], [20, 42, 6], [20, 21, 6], [0, 21, 6]],
       hills: [[0, 0.72, 17, 2], [1, 0.5, 19, 2.2]], floor: '#2b2f4a', sky: '#151831' }
@@ -63,7 +64,7 @@
       guide: 11.5 + l.rollers * 6.6 + s.bite * 3,
       scrub: 0.03 + s.bite * 0.012 - l.rollers * 0.005,
       jump: 9 + l.damper * 5.2 + s.weight * 3,
-      sag: 0.16 - l.battery * 0.027                                     // share of power lost by 40 s
+      sag: 0.16 - l.battery * 0.027                                     // share of power lost by 80 physics seconds
     };
   }
   const flat = n => ({ motor: n, gears: n, rollers: n, aero: n, damper: n, battery: n });
@@ -160,10 +161,10 @@
     return { p, bend, side, crest, changer };
   }
   function stepCar(T, c, dt, time, events) {
-    if (c.out) { c.outT += dt; c.v = 0; return; }
+    if (c.out) { c.outT += dt / PACE; c.v = 0; return; }
     const f = forces(T, c), st = c.st, v2 = c.v * c.v;
     if (c.finish) { c.v = Math.max(0, c.v - 11 * dt); c.dist += c.v * dt / f.bend; c.wobble = 0; return; }
-    c.charge = 1 - st.sag * Math.min(1.5, time / 40);
+    c.charge = 1 - st.sag * Math.min(1.5, time / 80);
     const a = st.pull * c.charge * (1 - c.v / (st.free * (0.5 + 0.5 * c.charge))) - st.drag * v2 - (c.v > 0.1 ? st.roll : 0)
       - G * f.p.slope * 0.55 - v2 * f.side * st.scrub;
     c.v = Math.max(0.4, c.v + a * dt);
@@ -198,7 +199,7 @@
     R.time += dt;
     for (const c of R.cars) {
       const was = c.dist, done = c.finish;
-      stepCar(R.T, c, dt, R.time, ev);
+      stepCar(R.T, c, dt * PACE, R.time * PACE, ev);
       if (done || c.out) continue;
       if (c.dist >= R.goal) { c.finish = R.time; ev.push({ type: 'finish', car: c }); }
       else if (Math.floor(c.dist / R.T.len) > Math.floor(was / R.T.len)) ev.push({ type: 'lap', car: c });
@@ -212,10 +213,10 @@
   // Practice: the player's car alone, average luck, never thrown off, to see how close it gets.
   function practice(def, levels, set) {
     const T = buildTrack(def), c = makeCar('You', 1, levels, set, true, () => 0), goal = def.laps * T.len;
-    let t = 0; while (c.dist < goal && t < 150) { t += 1 / 60; stepCar(T, c, 1 / 60, t); if (c.out) { c.out = false; c.v = c.outSpeed; c.wobble = 0; } }
-    return { time: t, top: c.topSpeed, peak: c.peak, shake: c.shake };
+    let t = 0; while (c.dist < goal && t < 300) { t += 1 / 60; stepCar(T, c, 1 / 60, t); if (c.out) { c.out = false; c.v = c.outSpeed; c.wobble = 0; } }
+    return { time: t / PACE, top: c.topSpeed, peak: c.peak, shake: c.shake };
   }
 
-  const api = { LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, over, overlapping, order, payout, practice };
+  const api = { PACE, LANE_W, ZONE, TRACKS, PARTS, SETUP, MAX_LEVEL, cost, setup, stats, flat, buildTrack, ribbon, at, laneAt, point, makeRace, stepRace, over, overlapping, order, payout, practice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

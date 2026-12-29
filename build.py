@@ -4,7 +4,7 @@
   index.html              open it directly, or host the folder (three.js from vendor/)
   build/lane-burner.html  one self-contained file (three.js from cdnjs, fonts inlined)
 """
-import base64, pathlib, re
+import base64, hashlib, pathlib, re
 
 root = pathlib.Path(__file__).parent
 src = lambda n: (root / "src" / n).read_text(encoding="utf-8")
@@ -34,6 +34,9 @@ index = f"""<!doctype html>
 </body>
 </html>
 """
+# Stamp each file with its content so browsers never mix old and new versions.
+stamp = lambda m: f'{m[1]}?v={hashlib.sha1((root / m[1]).read_bytes()).hexdigest()[:8]}"'
+index = re.sub(r'(src/[\w.]+\.(?:js|css))"', stamp, index)
 (root / "index.html").write_text(index, encoding="utf-8")
 
 inline = lambda m: "url(data:font/woff2;base64," + base64.b64encode((root / m[1]).read_bytes()).decode() + ")"

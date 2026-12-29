@@ -3,7 +3,7 @@
 const C = require('../src/core.js'), assert = require('assert');
 function run(def, lv, set) {
   const R = C.makeRace(def, lv, set);
-  while (!C.over(R) && R.time < 200) C.stepRace(R, 1 / 120);
+  while (!C.over(R) && R.time < 200) C.stepRace(R, 1 / 240);
   assert(C.over(R), def.id + ' never ended');
   return R;
 }

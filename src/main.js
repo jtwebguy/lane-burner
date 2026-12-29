@@ -3,9 +3,10 @@
   const $ = id => document.getElementById(id), T3 = THREE, C = Core, W = World;
   const PAINT = ['#e5231b', '#1f6bff', '#ffc916', '#12a05c', '#ff6a1a', '#8a35d6', '#20263c'];
   const KEY = 'lane-burner-1', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fresh = () => ({ coins: 0, lv: C.flat(0), set: C.setup(3, 3, 3, 3), paint: PAINT[0], track: 0, open: 1, best: {}, mute: false });
+  const fresh = () => ({ rules: 3, coins: 0, lv: C.flat(0), set: C.setup(3, 3, 3, 3), paint: PAINT[0], track: 0, open: 1, best: {}, mute: false });
   let save = fresh();
   const accept = o => {
+    if (o && o.rules !== 3) { o.best = {}; o.rules = 3; } // race length and pace changed
     // Saves from the first version had tyres and hand-driven best times.
     if (o && o.lv && o.lv.aero === undefined) { o.lv.aero = o.lv.tyres || 0; delete o.lv.tyres; o.best = {}; }
     if (o && !(o.set && C.SETUP.every(q => o.set[q.id] >= 1 && o.set[q.id] <= 5))) o.set = C.setup(3, 3, 3, 3);
@@ -73,7 +74,7 @@
     }).join('');
     $('setup').innerHTML = C.SETUP.map(q => `<div class="dial" role="group" aria-label="${q.name}, 1 ${q.low}, 5 ${q.high}"><strong>${q.name}</strong><div class="steps">${[1, 2, 3, 4, 5].map(n => `<button data-q="${q.id}" data-n="${n}" aria-pressed="${save.set[q.id] === n}">${n}</button>`).join('')}</div><div class="ends"><span>${q.low}</span><span>${q.high}</span></div></div>`).join('');
     const t = C.practice(C.TRACKS[save.track], save.lv, save.set);
-    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 2.4)} km/h, ${secs(t.time)} if it stays on.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer']].map(([k, n]) => {
+    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 5)} km/h, ${secs(t.time)} if it stays on.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer']].map(([k, n]) => {
       const p = t.peak[k], w = t.shake[k], i = w >= 1 ? 3 : w > 0.45 ? 2 : p > 0.9 ? 1 : 0;
       return `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, p < 1 ? p * 0.7 : 0.7 + w * 0.3)})"></i></div><em>${['Steady', 'Near the limit', 'Risky', 'Flies off'][i]}</em></div>`;
     }).join('');
@@ -125,9 +126,9 @@
       return;
     }
     acc += dt; since += dt; const me = race.cars[0];
-    while (acc >= 1 / 120) {
-      acc -= 1 / 120;
-      for (const e of C.stepRace(race, 1 / 120)) {
+    while (acc >= 1 / 240) {
+      acc -= 1 / 240;
+      for (const e of C.stepRace(race, 1 / 240)) {
         if (e.type === 'out') { if (e.car.isPlayer) { say('Off the track!', 2.4); noise(0.35); endWait = 2.6; } else if (!endWait) say(e.car.name + ' is out!', 1.3); }
         else if (e.car.isPlayer && e.type === 'lap') { if (Math.floor(me.dist / race.T.len) + 1 === race.laps) say('Final lap', 1.3); beep(700, 0.1); }
         else if (e.car.isPlayer && e.type === 'finish') { endWait = 2; say(['1st place!', '2nd place', '3rd place'][C.order(race).indexOf(me)], 3); [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, i * 0.11)); }
@@ -142,7 +143,7 @@
   };
   function finish() {
     // Let the others finish off screen so the result is final.
-    while (!C.over(race)) C.stepRace(race, 1 / 120);
+    while (!C.over(race)) C.stepRace(race, 1 / 240);
     const me = race.cars[0], def = race.T.def, ord = C.order(race), place = ord.indexOf(me), won = place === 0 && !me.out, pay = C.payout(def, place);
     const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length;
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();
@@ -165,13 +166,13 @@
       const m = cars3[i], T = race.T, a = C.point(T, c.lane, c.dist - 0.45), b = C.point(T, c.lane, c.dist + 0.45), g = m.group;
       let y = (a.y + b.y) / 2; const yaw = -Math.atan2(b.z - a.z, b.x - a.x), pitch = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
       const p = C.at(T, c.dist);
-      const hop = c.out ? 0 : Math.max(0, p.crest > 0 || c.hop > 0.6 ? c.hop - 0.45 : 0) * 0.5; m.air += (Math.min(0.6, hop) - m.air) * Math.min(1, dt * 9);
+      const hop = c.out ? 0 : Math.max(0, p.crest > 0 || c.hop > 0.6 ? c.hop - 0.45 : 0) * 0.5; m.air += (Math.min(0.6, hop) - m.air) * Math.min(1, dt * 18);
       g.position.set((a.x + b.x) / 2, y + m.air, (a.z + b.z) / 2); g.rotation.set(0, yaw, pitch);
-      const lean = Math.max(-1, Math.min(1, p.k * c.v * c.v / c.st.guide)) * 0.1; m.roll += (lean - m.roll) * Math.min(1, dt * 8);
+      const lean = Math.max(-1, Math.min(1, p.k * c.v * c.v / c.st.guide)) * 0.1; m.roll += (lean - m.roll) * Math.min(1, dt * 16);
       m.body.rotation.x = m.roll + (still ? 0 : Math.sin(race.time * 46) * c.wobble * 0.16); g.visible = true;
       if (c.out) {
         const t = Math.min(c.outT, 1.25); {
-          const k = Math.sign(p.k) || 1, d = c.outSpeed * 0.42 * t * (1 - t * 0.25);
+          const k = Math.sign(p.k) || 1, d = c.outSpeed * 0.8 * t * (1 - t * 0.25);
           g.position.x += Math.cos(yaw) * d + Math.sin(p.h) * k * t * 2.6; g.position.z += -Math.sin(yaw) * d - Math.cos(p.h) * k * t * 2.6;
           g.position.y = Math.max(0.12, y + 5.2 * t - 6.4 * t * t); g.rotation.x = Math.min(t, 1.1) * 8.55 * k; g.rotation.z = Math.max(0, 1 - t / 1.1) * Math.sin(t * 6);
         }
@@ -180,19 +181,23 @@
       const held = count > 0 ? 0.22 : Math.max(0, 0.22 - since * 2.2); g.position.y += held;
       m.hand.visible = since < 1; m.hand.rotation.y = yaw; m.hand.position.set(g.position.x, g.position.y, g.position.z);
       if (count <= 0) { const b0 = C.point(T, c.lane, 0); m.hand.position.set(b0.x - Math.cos(yaw) * since * 5, b0.y + 0.22 + since * 6, b0.z + Math.sin(yaw) * since * 5); }
-      const turn = c.out ? 12 * Math.max(0, 1.5 - c.outT) : c.v; for (const w of m.wheels) w.rotation.z -= turn * dt / w.userData.r;
+      const turn = c.out ? 12 * Math.max(0, 1.5 - c.outT) : c.v * C.PACE; for (const w of m.wheels) w.rotation.z -= turn * dt / w.userData.r;
       if (i) m.fade(C.overlapping(race, race.cars[0], c) ? 0.35 : 1);
     });
   }
   function moveCam(dt, snap) {
     const c = race.cars[0], T = race.T, g = cars3[0].group.position, p = C.point(T, c.lane, c.dist);
-    const k = snap ? 1 : 1 - Math.exp(-dt * 7);
-    if (camMode === 0) { const b = C.at(T, c.dist - 4.6), f = C.at(T, c.dist + 5); eye.set(b.x, Math.max(b.y, p.y) + 2.5, b.z); look.set((f.x + p.x) / 2, p.y + 0.5, (f.z + p.z) / 2); }
+    const k = snap ? 1 : 1 - Math.exp(-dt * 17);
+    if (camMode === 0) { const b = C.at(T, c.dist - 3.6), f = C.at(T, c.dist + 6); eye.set(b.x, Math.max(b.y, p.y) + 1.9, b.z); look.set((f.x + p.x) / 2, p.y + 0.5, (f.z + p.z) / 2); }
     else if (camMode === 1) { eye.set(p.x - 2, p.y + 19, p.z + 13); look.set(p.x, p.y, p.z); }
     else { let best = null, bd = 1e9; for (const s of world.spots) { const d = s.distanceToSquared(tmp.set(p.x, p.y, p.z)); if (d < bd) { bd = d; best = s; } } if (moveCam.spot !== best) { moveCam.spot = best; snap = true; } eye.copy(best); look.set(p.x, p.y + 0.3, p.z); }
     if (c.out && camMode === 0) look.copy(g);
     const q = camMode === 2 && snap ? 1 : k;
-    cam.position.lerp(eye, q); moveCam.at = moveCam.at || new T3.Vector3(); moveCam.at.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 10)); cam.lookAt(moveCam.at);
+    cam.position.lerp(eye, q); moveCam.at = moveCam.at || new T3.Vector3(); moveCam.at.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 24)); cam.lookAt(moveCam.at);
+    // Widen the lens and rattle the camera as the car gets quicker.
+    const rush = still || c.out || camMode === 2 ? 0 : Math.min(1, c.v / 26), fov = (innerWidth < innerHeight ? 66 : 52) + (camMode === 0 ? rush * 24 : 0);
+    cam.fov += (fov - cam.fov) * (snap ? 1 : 1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix();
+    if (camMode === 0 && rush > 0.3) { cam.position.y += (Math.random() - 0.5) * 0.035 * rush; cam.position.x += (Math.random() - 0.5) * 0.03 * rush; }
     sun.target.position.set(p.x, 0, p.z); sun.position.set(p.x + 16, 38, p.z + 14);
   }
 
@@ -207,7 +212,7 @@
   function hud(dt) {
     const me = race.cars[0], T = race.T, top = me.st.free * 1.05, place = C.order(race).indexOf(me);
     $('pos').textContent = ['1st', '2nd', '3rd'][place]; $('lap').textContent = `Lap ${Math.min(race.laps, Math.floor(me.dist / T.len) + 1)} of ${race.laps}`;
-    $('clock').textContent = secs(me.finish || race.time); $('spd').textContent = Math.round(me.v * 2.4);
+    $('clock').textContent = secs(me.finish || race.time); $('spd').textContent = Math.round(me.v * 5);
     bar('spdBar', me.v / top);
     bar('wobBar', me.wobble); bar('batBar', me.charge);
     if (cueT > 0) { cueT -= dt; if (cueT <= 0) { $('cue').textContent = ''; } } else if (me.wobble > 0.4 && !me.out && !me.finish) say(me.wobble > 0.75 ? 'Hang on!' : 'Wobbling', 0.35);
@@ -222,10 +227,10 @@
     if (ac) { ac.resume?.(); return; }
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = save.mute ? 0 : 0.5; master.connect(ac.destination);
-      eng = ac.createOscillator(); eng.type = 'sawtooth'; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; gain = ac.createGain(); gain.gain.value = 0; eng.connect(f); f.connect(gain); gain.connect(master); eng.start();
+      eng = ac.createOscillator(); eng.type = 'sawtooth'; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1900; gain = ac.createGain(); gain.gain.value = 0; eng.connect(f); f.connect(gain); gain.connect(master); eng.start();
     } catch (e) { ac = null; }
   }
-  function engine(v) { if (!ac) return; const t = ac.currentTime; gain.gain.setTargetAtTime(v > 0.3 ? 0.055 : 0, t, 0.06); eng.frequency.setTargetAtTime(90 + v * 17, t, 0.05); }
+  function engine(v) { if (!ac) return; const t = ac.currentTime; gain.gain.setTargetAtTime(v > 0.3 ? 0.055 : 0, t, 0.06); eng.frequency.setTargetAtTime(150 + v * 30, t, 0.05); }
   function beep(f, d, wait) { if (!ac) return; const t = ac.currentTime + (wait || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d); }
   function noise(d) { if (!ac) return; const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length); const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.3; s.buffer = b; s.connect(g); g.connect(master); s.start(); }
   const mute = m => { save.mute = m; store(); if (master) master.gain.value = m ? 0 : 0.5; $('muteBtn').textContent = m ? 'Sound off' : 'Sound on'; };
@@ -249,12 +254,13 @@
     if (mode === 'garage') {
       if (!still) spin += dt * 0.45; show.group.rotation.y = spin; for (const w of show.wheels) w.rotation.z -= dt * 2;
       // Keep the car in the clear part of the screen: between the panels, or above them.
+      const lens = innerWidth < innerHeight ? 66 : 52; if (cam.fov !== lens) cam.fov = lens;
       const w = innerWidth, h = innerHeight, wide = w > 1180, d = wide ? 4.3 * Math.max(1, 640 / (w - 720)) : 3.9;
       cam.setViewOffset(w, h, wide ? 10 : 0, wide ? 130 : h * (0.5 - Math.min(0.24, 170 / h)), w, h);
       cam.position.set(0, d * 0.48, d * 0.9); cam.lookAt(0, 0.2, 0);
     } else if (race) {
       if (cam.view) cam.clearViewOffset();
-      if (!paused) { if (mode === 'race') tick(dt); else C.stepRace(race, dt); placeCars(dt); moveCam(dt); if (mode === 'race') hud(dt); else engine(0, false); }
+      if (!paused) { if (mode === 'race') tick(dt); else for (let i = 0; i < 8; i++) C.stepRace(race, dt / 8); placeCars(dt); moveCam(dt); if (mode === 'race') hud(dt); else engine(0, false); }
     }
     renderer.render(scene, cam);
   }

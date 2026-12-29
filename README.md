@@ -22,6 +22,7 @@ During a race: C changes camera, M toggles sound, Esc or P pauses. Progress is s
 - Drag grows with speed squared. Wing adds drag, and downforce that helps in bends and over jumps.
 - In a bend the rollers must hold speed squared over radius. Past the limit the car wobbles, and enough wobble throws it out.
 - Crests and the lane-changer bridge try to launch the car. The damper and downforce settle it.
+- `PACE` in `src/core.js` sets how fast the whole race plays without changing who wins.
 - Each run varies by a few percent, so a setup on the edge is a gamble.
 
 ## Layout
@@ -35,7 +36,7 @@ During a race: C changes camera, M toggles sound, Esc or P pauses. Progress is s
 | `build.py` | Writes `index.html` and a single-file `build/lane-burner.html` |
 | `tests/race.js` | Headless races |
 
-Run `python3 build.py` after changing `src/body.html` or `src/fonts.css`.
+Run `python3 build.py` after changing anything in `src/`.
 
 ## Tuning
 
