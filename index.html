@@ -10,7 +10,7 @@
 @font-face{font-family:"Zen Kaku Gothic New";font-weight:500;src:url(fonts/zen-kaku-gothic-new-latin-500-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Zen Kaku Gothic New";font-weight:900;src:url(fonts/zen-kaku-gothic-new-latin-900-normal.woff2) format("woff2");font-display:swap}
 </style>
-<link rel="stylesheet" href="src/style.css?v=c934e0f0">
+<link rel="stylesheet" href="src/style.css?v=5874c8e9">
 </head>
 <body>
 <canvas id="view" aria-label="3D race view"></canvas>
@@ -20,6 +20,7 @@
   <div class="plate" id="clockPlate"><b id="clock">0:00.0</b><span id="bestLine"></span></div>
   <canvas id="map" width="300" height="200" aria-hidden="true"></canvas>
   <p id="cue" role="status"></p>
+  <button id="letGo">Let go<small>or press Space</small></button>
   <div id="dash">
     <div class="meter"><label>Speed <b id="spd">0</b> km/h</label><div class="bar" id="spdBar"><i></i></div></div>
     <div class="meter"><label>Wobble</label><div class="bar" id="wobBar"><i></i></div></div>
@@ -37,7 +38,7 @@
     <h2>Pick a track</h2>
     <div id="tracks"></div>
     <button class="go" id="goBtn">Race</button>
-    <p class="keys">Nobody steers and nobody brakes. At zero the cars are switched on and let go, so the race is won here in the garage.</p>
+    <p class="keys">Hold your car until zero, then let go. Too early is a false start. After that nobody steers and nobody brakes, so the rest is won here in the garage.</p>
   </section>
   <section id="setupSide">
     <h2>Set it up <small>free to change</small></h2>
@@ -69,8 +70,8 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="src/core.js?v=f025da1d"></script>
+<script src="src/core.js?v=90717c8b"></script>
 <script src="src/world.js?v=8b62bcfa"></script>
-<script src="src/main.js?v=d1c806b3"></script>
+<script src="src/main.js?v=aecae514"></script>
 </body>
 </html>

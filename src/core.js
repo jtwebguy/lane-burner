@@ -146,7 +146,7 @@
     const st = stats(levels, set);
     // No two runs are identical: a fresh charge and a clean wall are worth a percent or two.
     st.pull *= 1 + luck() * 0.015; st.free *= 1 + luck() * 0.012; st.guide *= 1 + luck() * 0.06; st.jump *= 1 + luck() * 0.06;
-    return { name, lane, st, levels, set, isPlayer, dist: 0, v: 0, wobble: 0, load: 0, charge: 1, hop: 0, why: '', out: false, outT: 0, finish: 0, peak: { bend: 0, jump: 0, lane: 0 }, shake: { bend: 0, jump: 0, lane: 0 }, topSpeed: 0 };
+    return { name, lane, st, levels, set, isPlayer, releaseAt: 0.2 + luck() * 0.08, dist: 0, v: 0, wobble: 0, load: 0, charge: 1, hop: 0, why: '', out: false, outT: 0, finish: 0, peak: { bend: 0, jump: 0, lane: 0 }, shake: { bend: 0, jump: 0, lane: 0 }, topSpeed: 0 };
   }
   // How hard the track pushes back at a spot: sideways (walls) and upwards (crests).
   function forces(T, c) {
@@ -198,6 +198,7 @@
     const ev = [];
     R.time += dt;
     for (const c of R.cars) {
+      if (R.time < c.releaseAt) continue; // still in the hand
       const was = c.dist, done = c.finish;
       stepCar(R.T, c, dt * PACE, R.time * PACE, ev);
       if (done || c.out) continue;

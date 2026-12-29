@@ -29,7 +29,7 @@
   const setSun = r => { const s = sun.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = 120; s.updateProjectionMatrix(); };
 
   let mode = 'garage', race = null, world = null, bench = null, show = null, cars3 = [], camMode = 0, spin = 0.6;
-  let count = 0, acc = 0, endWait = 0, since = 0, cueT = 0, last = 0, paused = false;
+  let count = 0, acc = 0, endWait = 0, falseStarts = 0, cueT = 0, last = 0, paused = false;
   const eye = new T3.Vector3(), look = new T3.Vector3(), tmp = new T3.Vector3();
 
   function size() {
@@ -113,19 +113,35 @@
       const m = W.buildCar(c.color, c.levels, c.set); linear(m.group); scene.add(m.group); cars3.push(m); m.roll = 0; m.air = 0;
       m.hand = W.buildHand(c.color); linear(m.hand); scene.add(m.hand);
     });
-    mode = 'race'; count = 4.2; acc = 0; endWait = 0; since = 0; paused = false; cueT = 0; race.shown = -1;
+    mode = 'race'; count = 4.2; acc = 0; endWait = 0; falseStarts = 0; race.cars[0].releaseAt = Infinity; $('letGo').hidden = false; $('letGo').classList.remove('now'); paused = false; cueT = 0; race.shown = -1;
     $('garage').hidden = $('results').hidden = $('pause').hidden = true; $('hud').hidden = false;
     $('bestLine').textContent = save.best[def.id] ? 'Best ' + secs(save.best[def.id]) : 'No best yet';
     mapBase(); placeCars(0); moveCam(1, true); hud(0); say('Hold...', 1); document.activeElement?.blur();
   }
+  // The player's hand: opens on a press. Early means a restart, twice early means a one-second hold.
+  function letGo() {
+    if (mode !== 'race' || paused) return;
+    const me = race.cars[0]; if (me.releaseAt !== Infinity) return;
+    if (count > 0) {
+      if (count > 3) return;
+      noise(0.2);
+      if (falseStarts++) { me.releaseAt = 1; $('letGo').hidden = true; say('False start! Held 1 second', 1.6); count = Math.max(count, 1.8); race.shown = Math.ceil(count); }
+      else { count = 4.8; race.shown = -1; say('False start! Try again', 1.8); }
+      return;
+    }
+    me.releaseAt = race.time; $('letGo').hidden = true; beep(990, 0.06);
+    say(me.releaseAt < 0.12 ? 'Perfect release!' : me.releaseAt.toFixed(2) + ' s release', 1);
+  }
+  $('letGo').onpointerdown = e => { e.preventDefault(); letGo(); }; $('letGo').onclick = letGo;
+  $('view').addEventListener('pointerdown', letGo);
   const say = (t, s) => { cueT = s; $('cue').textContent = t; };
   function tick(dt) {
     if (count > 0) {
       count -= dt; const n = Math.ceil(count);
-      if (n !== race.shown && n <= 3) { race.shown = n; if (n > 0) { say(String(n), 1.1); beep(440, 0.12); } else { say('Go!', 0.8); beep(880, 0.35); } }
+      if (n !== race.shown && n <= 3) { race.shown = n; if (n > 0) { say(String(n), 1.1); beep(440, 0.12); } else { say(race.cars[0].releaseAt === 1 ? 'Held...' : 'Let go!', 1); $('letGo').classList.add('now'); beep(880, 0.35); } }
       return;
     }
-    acc += dt; since += dt; const me = race.cars[0];
+    acc += dt; const me = race.cars[0]; if (me.releaseAt === Infinity && cueT <= 0) say('Let go!', 0.5);
     while (acc >= 1 / 240) {
       acc -= 1 / 240;
       for (const e of C.stepRace(race, 1 / 240)) {
@@ -151,7 +167,7 @@
     $('resTitle').textContent = me.out ? 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
     $('resNote').textContent = me.out ? WHY[me.why] : unlock ? C.TRACKS[i + 1].name + ' is now open.' : place ? 'You need more speed: buy parts, or trade some grip for pace.' : isBest ? 'A new best time.' : 'That setup works.';
     $('resList').innerHTML = ord.map((c, k) => `<li class="${c === me ? 'me' : ''}"><span>${k + 1}</span><span>${c.name}</span><span>${c.finish ? secs(c.finish) : 'Off on lap ' + (Math.floor(c.dist / race.T.len) + 1)}</span></li>`).join('');
-    $('resPay').innerHTML = `<dt>Prize</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
+    $('resPay').innerHTML = `<dt>Your release</dt><dd>${me.releaseAt.toFixed(2)} s</dd><dt>Prize</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
     $('toGarage').focus();
   }
   $('toGarage').onclick = toGarage;
@@ -178,10 +194,10 @@
         }
       }
       // Held just off the track until zero, then dropped with the motor already on.
-      const held = count > 0 ? 0.22 : Math.max(0, 0.22 - since * 2.2); g.position.y += held;
-      m.hand.visible = since < 1; m.hand.rotation.y = yaw; m.hand.position.set(g.position.x, g.position.y, g.position.z);
-      if (count <= 0) { const b0 = C.point(T, c.lane, 0); m.hand.position.set(b0.x - Math.cos(yaw) * since * 5, b0.y + 0.22 + since * 6, b0.z + Math.sin(yaw) * since * 5); }
-      const turn = c.out ? 12 * Math.max(0, 1.5 - c.outT) : c.v * C.PACE; for (const w of m.wheels) w.rotation.z -= turn * dt / w.userData.r;
+      const gone = count > 0 ? -1 : race.time - c.releaseAt; g.position.y += gone < 0 ? 0.22 : Math.max(0, 0.22 - gone * 2.2);
+      m.hand.visible = gone < 1; m.hand.rotation.y = yaw; m.hand.position.set(g.position.x, g.position.y, g.position.z);
+      if (gone >= 0) { const b0 = C.point(T, c.lane, 0); m.hand.position.set(b0.x - Math.cos(yaw) * gone * 5, b0.y + 0.22 + gone * 6, b0.z + Math.sin(yaw) * gone * 5); }
+      const turn = count <= 0 && gone < 0 ? 26 : c.out ? 12 * Math.max(0, 1.5 - c.outT) : c.v * C.PACE; for (const w of m.wheels) w.rotation.z -= turn * dt / w.userData.r;
       if (i) m.fade(C.overlapping(race, race.cars[0], c) ? 0.35 : 1);
     });
   }
@@ -218,7 +234,7 @@
     if (cueT > 0) { cueT -= dt; if (cueT <= 0) { $('cue').textContent = ''; } } else if (me.wobble > 0.4 && !me.out && !me.finish) say(me.wobble > 0.75 ? 'Hang on!' : 'Wobbling', 0.35);
     mapC.clearRect(0, 0, 300, 200); mapC.lineJoin = 'round'; mapC.strokeStyle = '#fff'; mapC.lineWidth = 11; mapC.stroke(baseMap); mapC.strokeStyle = '#5b74dd'; mapC.lineWidth = 6; mapC.stroke(baseMap);
     for (const c of race.cars.slice().reverse()) { const p = C.at(T, c.dist), [x, y] = mapT(p.x, p.z); mapC.beginPath(); mapC.arc(x, y, c.isPlayer ? 12 : 8, 0, 7); mapC.fillStyle = c.color; mapC.fill(); mapC.lineWidth = 3; mapC.strokeStyle = '#fff'; mapC.stroke(); }
-    engine(me.out || me.finish ? 0 : me.v);
+    engine(me.out || me.finish ? 0 : count <= 0 && race.time < me.releaseAt ? 16 : me.v);
   }
 
   /* ---------- sound ---------- */
@@ -243,7 +259,8 @@
     if (mode !== 'race') return;
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { setPause(!paused); return; }
     if (paused) return;
-    if (e.code === 'KeyC' && !e.repeat) nextCam(); else if (e.code === 'KeyM' && !e.repeat) mute(!save.mute);
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) letGo(); }
+    else if (e.code === 'KeyC' && !e.repeat) nextCam(); else if (e.code === 'KeyM' && !e.repeat) mute(!save.mute);
   });
   addEventListener('pointerdown', audio, true);
 
@@ -264,6 +281,6 @@
     }
     renderer.render(scene, cam);
   }
-  window.LaneBurner = { get race() { return race; }, get save() { return save; }, toGarage, startRace, nextCam };
+  window.LaneBurner = { get race() { return race; }, get save() { return save; }, toGarage, startRace, nextCam, letGo };
   toGarage(); requestAnimationFrame(frame);
 }

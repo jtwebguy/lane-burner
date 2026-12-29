@@ -6,7 +6,7 @@ Play it at https://jtwebguy.github.io/lane-burner/, or open `index.html` in a br
 
 ## How to play
 
-Nobody drives. The cars are held on the line, switched on at zero, and run flat out by themselves. The walls and guide rollers do the steering, so the race is won in the garage.
+You hold your car on the line and let go at zero: press Space, tap the button or tap the track. Letting go early is a false start, and a second one costs a one-second hold. After that nobody drives. The cars run flat out by themselves. The walls and guide rollers do the steering, so the rest is won in the garage.
 
 - **Set it up (free):** gear ratio, wing angle, roller angle, damper weight. Every setting gives something and costs something.
 - **Practice readout:** shows how close the car gets to its limit in bends, jumps and the lane changer on the chosen track.
