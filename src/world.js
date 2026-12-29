@@ -15,6 +15,7 @@
     enduro: { walls: ['#ff6a1a', '#20263c', '#ffc916'], floor: '#f5f6f3', sun: '#fffaf0', power: 1.05, amb: 0.75, edge: '#ff6a1a' },
     toybox: { walls: ['#19b5c9', '#ff4f9a', '#ffc916'], floor: '#ffffff', sun: '#fff4e6', power: 1.05, amb: 0.8, edge: '#19b5c9' },
     cosmic: { walls: ['#9b5cff', '#22e0c8', '#ff5fa8'], floor: '#dfe2ff', sun: '#e6e2ff', power: 0.85, amb: 0.7, edge: '#7b6cff' },
+    shop: { walls: ['#e3202c', '#1c35cf', '#f3f4f0'], floor: '#ffffff', sun: '#ffffff', power: 0.95, amb: 0.85, edge: '#6d7378' },
     grandprix: { walls: ['#ff3d6e', '#ffc916', '#27c5ff'], floor: '#c9cee6', sun: '#aebcff', power: 0.55, amb: 0.5, edge: '#ff3d6e' }
   };
 
@@ -32,6 +33,11 @@
       fill('#8c9ea8', 0, 0, 512, 512);
       for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? '#7c8e9966' : '#a4b4bd66'; g.fillRect(r() * 512, r() * 512, 3, 3); }
       g.strokeStyle = '#6c7f8a'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512);
+    } else if (id === 'shop') {
+      // Polished concrete
+      fill('#a9aaa5', 0, 0, 512, 512);
+      for (let i = 0; i < 60; i++) { const x = r() * 512, y = r() * 512, q = 30 + r() * 80, a = g.createRadialGradient(x, y, 0, x, y, q); a.addColorStop(0, r() > 0.5 ? '#bdbeb924' : '#92938e24'); a.addColorStop(1, '#a9aaa500'); g.fillStyle = a; g.fillRect(x - q, y - q, q * 2, q * 2); }
+      for (let i = 0; i < 1800; i++) { g.fillStyle = r() > 0.5 ? '#ffffff16' : '#00000014'; g.fillRect(r() * 512, r() * 512, 2, 2); }
     } else if (id === 'cosmic') {
       fill('#1b1836', 0, 0, 512, 512);
       const blob = (x, y, q, col) => { const a = g.createRadialGradient(x, y, 0, x, y, q); a.addColorStop(0, col); a.addColorStop(1, '#1b183600'); g.fillStyle = a; g.fillRect(x - q, y - q, q * 2, q * 2); };
@@ -70,13 +76,19 @@
     const prof = [[-W, -0.12], [-W, H], [-W + t, H], [-W + t, 0], [W - t, 0], [W - t, H], [W, H], [W, -0.12], [-W, -0.12]];
     const wall = new T3.Color(look.walls[lane]).convertSRGBToLinear(), floor = new T3.Color(look.floor).convertSRGBToLinear();
     const pos = [], col = [], idx = [], rows = [];
+    // Snap-together sections: one plastic colour across all three lanes, walls a touch darker than the floor.
+    const PLASTIC = { red: '#e3202c', blue: '#1c35cf', white: '#f3f4f0', orange: '#ff6a1f' }, paint = (s, isFloor) => {
+      let c = 'blue'; for (const q of T.sections) if (s >= q[0]) c = q[1];
+      return new T3.Color(PLASTIC[c]).convertSRGBToLinear().multiplyScalar(isFloor ? 1 : 0.68);
+    };
     for (let i = 0; i <= n; i++) {
       const s = i === n ? T.len - 1e-4 : i / n * T.len, p = C.at(T, s), r = C.ribbon(lane, s);
-      rows.push([p.x + p.ux * r[1], p.y + p.uy * r[1], p.z + p.uz * r[1], -Math.sin(p.h), Math.cos(p.h), r[0], p.ux, p.uy, p.uz]);
+      rows.push([p.x + p.ux * r[1], p.y + p.uy * r[1], p.z + p.uz * r[1], -Math.sin(p.h), Math.cos(p.h), r[0], p.ux, p.uy, p.uz, s]);
     }
     for (let f = 0; f < prof.length - 1; f++) {
-      const base = pos.length / 3, c = f === 3 ? floor : wall;
-      for (const [x, y, z, nx, nz, off, ux, uy, uz] of rows) for (const [o, h] of [prof[f], prof[f + 1]]) {
+      const base = pos.length / 3, plain = f === 3 ? floor : wall, tones = T.sections.length ? new Map(rows.map(q => [q[9], paint(q[9], f === 3)])) : null;
+      for (const [x, y, z, nx, nz, off, ux, uy, uz, s] of rows) for (const [o, h] of [prof[f], prof[f + 1]]) {
+        const c = tones ? tones.get(s) : plain;
         pos.push(x + nx * (off + o) + ux * h, y + uy * h, z + nz * (off + o) + uz * h); col.push(c.r, c.g, c.b);
       }
       for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -91,6 +103,12 @@
   // Oversized everyday things around the track keep the toy scale.
   const FUN = ['#e5231b', '#1f6bff', '#ffc916', '#12a05c', '#ff7a1a', '#ff4f9a'];
   const PROPS = {
+    shop: [
+      r => { const g = new T3.Group(), k = ['#c79a63', '#b98a52', '#d3a972'], tape = mat('#e9d9b0'); let y = 0; for (let i = 0; i < 1 + r() * 2.6; i++) { const w = 5.2 - i * 0.7, h = 2.4 + r(), d = 3.8 - i * 0.4, b = new T3.Group(); b.add(box(w, h, d, mat(k[i % 3], { roughness: 0.95 })), box(w + 0.03, h + 0.03, 0.55, tape)); b.position.y = y + h / 2; b.rotation.y = r() * 0.4 - 0.2; y += h; g.add(b); } return g; },
+      r => { const g = new T3.Group(), c = mat(['#1c35cf', '#e3202c', '#ff6a1f', '#ffc916'][r() * 4 | 0], { roughness: 0.4 }); g.add(box(5, 0.3, 3.4, c, 0, 0.15, 0)); for (const z of [-1.7, 1.7]) g.add(box(5, 2.2, 0.2, c, 0, 1.1, z)); for (const x of [-2.5, 2.5]) g.add(box(0.2, 2.2, 3.6, c, x, 1.1, 0)); for (let i = 0; i < 5; i++) g.add(box(1.3, 1, 1.5, mat(FUN[r() * 6 | 0]), r() * 3 - 1.5, 1.3 + r() * 0.7, r() * 1.6 - 0.8)); return g; },
+      r => { const g = new T3.Group(), s = mat('#454b52', { metalness: 0.4, roughness: 0.5 }); for (const x of [-4, 4]) for (const z of [-1.4, 1.4]) g.add(box(0.25, 11, 0.25, s, x, 5.5, z)); for (let l = 0; l < 4; l++) { const y = 0.8 + l * 3.1; g.add(box(8.3, 0.2, 3.1, s, 0, y, 0)); for (let k = 0; k < 4; k++) if (r() > 0.18) { const h = 1.2 + r(); g.add(box(1.6, h, 2.2, mat([...FUN, '#c79a63', '#c79a63'][r() * 8 | 0], { roughness: 0.6 }), -3 + k * 2, y + 0.1 + h / 2, 0)); } } return g; },
+      r => { const g = new T3.Group(), c = ['#e3202c', '#1c35cf', '#e3202c', '#ff6a1f', '#1c35cf']; for (let i = 0; i < 5; i++) { const b = new T3.Group(), m = mat(c[i], { roughness: 0.35 }); b.add(box(6, 0.16, 4, m)); for (const z of [-1.95, -0.65, 0.65, 1.95]) b.add(box(6, 0.5, 0.12, m, 0, 0.25, z)); b.position.y = 0.1 + i * 0.6; b.rotation.y = r() * 0.16 - 0.08; g.add(b); } return g; },
+      r => { const g = new T3.Group(), w = mat('#d8b98a', { roughness: 0.7 }), s = mat('#3a3f46', { metalness: 0.4 }); g.add(cyl(2, 0.4, mat('#22262c', { roughness: 0.8 }), 0, 5, 0, 26), cyl(0.2, 4.6, s, 0, 2.6, 0, 12)); for (let i = 0; i < 5; i++) { const a = new T3.Group(); a.add(box(2.2, 0.25, 0.35, s, 1.1, 0.5, 0), mesh(new T3.SphereGeometry(0.28, 12, 8), s, 2.2, 0.28, 0)); a.rotation.y = i * 1.257; g.add(a); } return g; }],
     cosmic: [
       r => { const g = new T3.Group(), s = 2.4 + r() * 1.6, y = 5 + r() * 5, p = mesh(new T3.SphereGeometry(s, 32, 22), mat(['#ff9d5c', '#5cc8ff', '#c08bff', '#ffd166'][r() * 4 | 0], { roughness: 0.7 }), 0, y, 0), a = mesh(new T3.RingGeometry(s * 1.35, s * 2, 48), mat('#ffe6c2', { side: T3.DoubleSide, roughness: 0.8 }), 0, y, 0); a.rotation.set(1.25, 0.3, 0); g.add(p, a); return g; },
       r => { const g = new T3.Group(), w = mat('#f5f6ff', { roughness: 0.3 }), c = mat(FUN[r() * 6 | 0], { roughness: 0.3 }), pts = [[0, 0.9], [0.9, 0.9], [1.35, 2.4], [1.4, 4], [1.05, 5.8]].map(q => new T3.Vector2(q[0], q[1])); g.add(mesh(new T3.LatheGeometry(pts, 26), w), cyl(1.05, 1.9, c, 0, 6.75, 0, 26, 0.03), mesh(new T3.SphereGeometry(0.5, 16, 12), mat('#2b7bd1', { roughness: 0.1 }), 0, 4.3, 1.1)); for (let i = 0; i < 3; i++) { const f = new T3.Group(); f.add(box(1.1, 2, 0.16, c, 1.5, 1.2, 0)); f.rotation.y = i * 2.094 + 0.5; g.add(f); } g.add(cyl(0.6, 0.7, mat('#4a4f66'), 0, 0.6, 0, 18, 0.8)); return g; },

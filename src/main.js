@@ -71,7 +71,7 @@
   function drawGarage() {
     $('coins').textContent = save.coins;
     $('tracks').innerHTML = C.TRACKS.map((t, i) => {
-      const open = i < save.open, best = save.best[t.id];
+      const open = t.free || i < save.open, best = save.best[t.id];
       return `<button class="track" data-i="${i}" aria-pressed="${open && i === save.track}" ${open ? '' : 'disabled'}><svg viewBox="0 0 64 46" aria-hidden="true"><path d="${thumbs[i]}"/></svg><span><strong>${t.name}</strong><small>${open ? (i === save.track ? t.note : '') : 'Win ' + C.TRACKS[i - 1].name + ' to unlock.'}</small><small><i class="coin"></i> ${t.prize} to win${best ? ', best ' + secs(best) : ''}</small></span></button>`;
     }).join('');
     $('parts').innerHTML = C.PARTS.map(p => {
@@ -184,7 +184,7 @@
     // Let the others finish off screen so the result is final.
     while (!C.over(race)) C.stepRace(race, 1 / 240);
     const me = race.cars[0], def = race.T.def, ord = C.order(race), place = ord.indexOf(me), won = place === 0 && !me.out, pay = C.payout(def, won);
-    const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length;
+    const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length && !C.TRACKS[i + 1].free;
     save.form[def.id] = Math.max(0, Math.min(6, (save.form[def.id] || 0) + (won ? 1 : -1)));
     if (won) save.won[def.id] = 1;
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();

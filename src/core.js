@@ -17,7 +17,8 @@
     grandprix: [[4, [3, 4, 4, 3]], [4, [2, 5, 5, 4]]],
     enduro: [[5, [1, 5, 5, 5]], [4, [2, 4, 4, 3]]],
     toybox: [[4.6, [1, 5, 5, 5]], [4, [1, 5, 5, 5]]],
-    cosmic: [[4.8, [2, 5, 5, 3]], [4.65, [1, 5, 5, 2]]]
+    cosmic: [[4.8, [2, 5, 5, 3]], [4.65, [1, 5, 5, 2]]],
+    shop: [[1, [2, 4, 4, 3]], [0.7, [2, 4, 4, 3]]]
   };
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
@@ -50,7 +51,16 @@
       prize: 2500, rivals: RIVALS.cosmic,
       pts: [[-34, 0, 6], [94, 4.8, 5], [94, 26, 4.8], [77, 26, 4.8], [77, -18, 4.8], [60, -18, 4.8], [60, 26, 4.8], [43, 26, 4.8], [43, -18, 4.8], [26, -18, 4.8], [26, 42, 4.8], [104, 42, 5], [104, 62, 5], [-34, 62, 6]],
       loops: [[0, 0.36, 4.4, 4.8], [10, 0.3, 4.6, 4.8], [10, 0.66, 4.6, -4.8], [12, 0.26, 5, -4.8], [12, 0.62, 5, 4.8]],
-      hills: [[3, 0.48, 30, 3.3], [5, 0.52, 30, 3.3], [7, 0.48, 30, 3.3], [9, 0.4, 30, 3.3], [12, 0.44, 13, 1.5], [12, 0.84, 14, 1.6], [13, 0.5, 14, 1.5]], floor: '#1c1a3a', sky: '#120f2b' }
+      hills: [[3, 0.48, 30, 3.3], [5, 0.52, 30, 3.3], [7, 0.48, 30, 3.3], [9, 0.4, 30, 3.3], [12, 0.44, 13, 1.5], [12, 0.84, 14, 1.6], [13, 0.5, 14, 1.5]], floor: '#1c1a3a', sky: '#120f2b' },
+    // Modelled on a photo of a real shop-floor layout. Decks are raised stretches: ramp up from [edge, position]
+    // over a length, then ramp down from [edge, position] over a length, at a height. Sections change the plastic colour.
+    { id: 'shop', name: 'Shop Floor Classic', note: 'A real club layout: dive three times under its raised oval, then ride over the top.', laps: 3, free: true,
+      prize: 500, rivals: RIVALS.shop,
+      pts: [[-30, -56, 7], [-30, 25, 8], [-4, 25, 7], [-4.8, 12, 9], [-1.6, 4, 9], [-4.8, -4, 9], [-3.2, -26, 8], [18, -26, 8], [18, 32, 9], [7, 32, 12], [-3, 34, 12], [-15, 34, 8], [-15, -14, 9], [6, -14, 8], [6, 21, 7], [46, 21, 9], [46, 2, 9], [31, -14, 9], [31, -62, 8], [14, -62, 7], [14, -39, 6.5], [-9, -39, 6.5], [-9, -56, 6.5]],
+      hills: [[17, 0.36, 13, 1.4]],
+      decks: [[7, 0.3, 13, 13, 0.1, 14, 3.2], [19, 0.1, 9, 21, 0.4, 9, 1.4]],
+      sections: [[0, 0, 'blue'], [0, 0.42, 'red'], [0, 0.6, 'blue'], [0, 0.86, 'red'], [2, 0.9, 'white'], [5, 0.75, 'blue'], [7, 0.3, 'red'], [8, 0.9, 'white'], [10, 0.6, 'red'], [13, 0.4, 'blue'], [17, 0.12, 'red'], [17, 0.8, 'orange'], [17, 0.92, 'blue'], [19, 0.3, 'orange'], [19, 0.8, 'red'], [20, 0, 'blue'], [21, 0.2, 'orange'], [21, 0.8, 'red'], [22, 0.6, 'blue']],
+      floor: '#a9aaa6', sky: '#e4e7e6' }
   ];
 
   const PARTS = [
@@ -126,7 +136,10 @@
       s += A;
     }
     const len = s, N = Math.round(len / STEP), ds = len / N;
-    const T = { def, len, N, ds, x: [], z: [], h: [], k: [], y: [], slope: [], crest: [], th: [], R: [], twist: [], segs };
+    const T = { def, len, N, ds, x: [], z: [], h: [], k: [], y: [], slope: [], crest: [], th: [], R: [], twist: [], segs, sections: (def.sections || []).map(([e, f, c]) => [edges[e](f), c]) };
+    const decks = (def.decks || []).map(([a, f, up, b, k, down, H]) => [edges[a](f), up, edges[b](k), down, H]);
+    // Height, slope and curve of a smooth ramp u of the way up.
+    const ramp = (u, L, H) => u <= 0 ? [0, 0, 0] : u >= 1 ? [H, 0, 0] : [H * smooth(u), H / L * 6 * u * (1 - u), H / L / L * (6 - 12 * u)];
     let j = 0;
     for (let i = 0; i < N; i++) {
       const q = i * ds;
@@ -150,6 +163,10 @@
           y += H / 2 * (1 + Math.cos(m * d)); sl -= H / 2 * m * Math.sin(m * d);
           cr += Math.max(0, H / 2 * m * m * Math.cos(m * d));
         }
+      }
+      for (const [a, up, b, down, H] of decks) {
+        const p = ramp((q - a) / up, up, H), m = ramp((q - b) / down, down, H);
+        y += p[0] - m[0]; sl += p[1] - m[1]; cr += Math.max(0, m[2] - p[2]);
       }
       T.y.push(y); T.slope.push(sl); T.crest.push(cr);
     }

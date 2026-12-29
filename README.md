@@ -14,7 +14,7 @@ You hold your car on the line and let go at zero: press Space, tap the button or
 - **Rivals keep up.** They upgrade as you do, get closer and retune when you win on a track, and ease off when you lose. The garage shows their practice times.
 - **Winner takes all.** Second and third earn nothing, and leaving the track puts you out.
 - **Win and celebrate:** champagne, a chequered flag and confetti. Press Space or tap to skip to the prize money.
-- **Tracks:** Tatami Oval, Rooftop Twist, Harbor Eight, Midnight Grand Prix, and Workshop Enduro, nine long laps that drain batteries and burn out motors, then Toybox Mayhem, sixteen bends and six jumps where most setups fly off, and Cosmic Tangle, with five vertical loops and four overpasses. Winning one opens the next.
+- **Tracks:** Tatami Oval, Rooftop Twist, Harbor Eight, Midnight Grand Prix, and Workshop Enduro, nine long laps that drain batteries and burn out motors, then Toybox Mayhem, sixteen bends and six jumps where most setups fly off, and Cosmic Tangle, with five vertical loops and four overpasses. Shop Floor Classic, modelled on a real club layout, is open from the start. Winning one opens the next.
 
 During a race: C changes camera (chase, high, trackside, top), M toggles sound, Esc or P pauses. Progress is saved in the browser.
 
