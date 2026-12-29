@@ -16,6 +16,7 @@
     toybox: { walls: ['#19b5c9', '#ff4f9a', '#ffc916'], floor: '#ffffff', sun: '#fff4e6', power: 1.05, amb: 0.8, edge: '#19b5c9' },
     cosmic: { walls: ['#9b5cff', '#22e0c8', '#ff5fa8'], floor: '#dfe2ff', sun: '#e6e2ff', power: 0.85, amb: 0.7, edge: '#7b6cff' },
     shop: { walls: ['#e3202c', '#1c35cf', '#f3f4f0'], floor: '#ffffff', sun: '#ffffff', power: 0.95, amb: 0.85, edge: '#6d7378' },
+    junction: { walls: ['#e3202c', '#1c35cf', '#f3f4f0'], floor: '#ffffff', sun: '#fff3de', power: 1, amb: 0.8, edge: '#24272b' },
     grandprix: { walls: ['#ff3d6e', '#ffc916', '#27c5ff'], floor: '#c9cee6', sun: '#aebcff', power: 0.55, amb: 0.5, edge: '#ff3d6e' }
   };
 
@@ -33,6 +34,12 @@
       fill('#8c9ea8', 0, 0, 512, 512);
       for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? '#7c8e9966' : '#a4b4bd66'; g.fillRect(r() * 512, r() * 512, 3, 3); }
       g.strokeStyle = '#6c7f8a'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512);
+    } else if (id === 'junction') {
+      // Interlocking foam mats
+      fill('#34373b', 0, 0, 512, 512);
+      for (let i = 0; i < 5200; i++) { g.fillStyle = r() > 0.5 ? '#ffffff0c' : '#00000026'; g.fillRect(r() * 512, r() * 512, 3, 3); }
+      g.strokeStyle = '#1f2124'; g.lineWidth = 3;
+      for (const flip of [0, 1]) for (const at of [0, 256]) { g.beginPath(); for (let i = 0; i <= 32; i++) { const a = i * 16, b = at + 4 + (i % 2 ? 7 : 0); for (const q of [a, a + 16]) flip ? g.lineTo(b, q) : g.lineTo(q, b); } g.stroke(); }
     } else if (id === 'shop') {
       // Polished concrete
       fill('#a9aaa5', 0, 0, 512, 512);
@@ -77,12 +84,12 @@
     const wall = new T3.Color(look.walls[lane]).convertSRGBToLinear(), floor = new T3.Color(look.floor).convertSRGBToLinear();
     const pos = [], col = [], idx = [], rows = [];
     // Snap-together sections: one plastic colour across all three lanes, walls a touch darker than the floor.
-    const PLASTIC = { red: '#e3202c', blue: '#1c35cf', white: '#f3f4f0', orange: '#ff6a1f' }, paint = (s, isFloor) => {
+    const PLASTIC = { red: '#e3202c', blue: '#1c35cf', white: '#f3f4f0', orange: '#ff9a1f', grey: '#a9a698' }, paint = (s, isFloor) => {
       let c = 'blue'; for (const q of T.sections) if (s >= q[0]) c = q[1];
       return new T3.Color(PLASTIC[c]).convertSRGBToLinear().multiplyScalar(isFloor ? 1 : 0.68);
     };
     for (let i = 0; i <= n; i++) {
-      const s = i === n ? T.len - 1e-4 : i / n * T.len, p = C.at(T, s), r = C.ribbon(lane, s);
+      const s = i === n ? T.len - 1e-4 : i / n * T.len, p = C.at(T, s), r = C.ribbon(lane, s, T.zone);
       rows.push([p.x + p.ux * r[1], p.y + p.uy * r[1], p.z + p.uz * r[1], -Math.sin(p.h), Math.cos(p.h), r[0], p.ux, p.uy, p.uz, s]);
     }
     for (let f = 0; f < prof.length - 1; f++) {
@@ -102,7 +109,13 @@
 
   // Oversized everyday things around the track keep the toy scale.
   const FUN = ['#e5231b', '#1f6bff', '#ffc916', '#12a05c', '#ff7a1a', '#ff4f9a'];
+  const cone = (x, z, s) => { const g = new T3.Group(), o = mat('#ff5a1f', { roughness: 0.5 }), w = mat('#ffffff'); g.add(box(1.7, 0.16, 1.7, o, 0, 0.08, 0), cyl(0.62, 2.5, o, 0, 1.4, 0, 20, 0.12), cyl(0.44, 0.5, w, 0, 1.5, 0, 20, 0.34)); g.position.set(x, 0, z); g.scale.setScalar(s || 1); return g; };
   const PROPS = {
+    junction: [
+      r => { const g = new T3.Group(); for (let i = 0; i < 1 + r() * 2.5; i++) g.add(cone(i * 2.4 - 2, r() * 2 - 1, 1 + r() * 0.4)); return g; },
+      r => { const g = new T3.Group(), c = r() * 3 | 0, face = new T3.MeshStandardMaterial({ map: banner(['LANE BURNER', 'FULL SEND', 'NO BRAKES'][c], ['#1c35cf', '#e3202c', '#15171c'][c], '#ffffff'), roughness: 0.7 }), k = mat('#1b1d21'); g.add(mesh(new T3.BoxGeometry(12, 2.6, 0.3), [k, k, k, k, face, face], 0, 1.7, 0)); for (const x of [-5.4, 5.4]) g.add(box(0.4, 0.3, 2.2, k, x, 0.15, 0), box(0.25, 3, 0.25, k, x, 1.5, 0)); return g; },
+      r => { const g = new T3.Group(), w = mat('#f4f3ee', { roughness: 0.45 }); for (let i = 0; i < 2; i++) { const c = new T3.Group(); c.add(box(2.4, 0.2, 2.4, w, 0, 2.6, 0), box(2.4, 2.8, 0.2, w, 0, 4.2, -1.15)); for (const x of [-1.05, 1.05]) for (const z of [-1.05, 1.05]) c.add(cyl(0.12, 2.6, w, x, 1.3, z, 8)); c.position.set(i * 3.3 - 1.6, 0, 0); c.rotation.y = r() * 0.6 - 0.3; g.add(c); } return g; },
+      r => { const g = new T3.Group(), t = mat('#8a5a34', { roughness: 0.6 }), k = mat('#1b1d21'); g.add(box(8, 0.35, 4, t, 0, 4, 0)); for (const x of [-3.7, 3.7]) for (const z of [-1.7, 1.7]) g.add(box(0.25, 4, 0.25, k, x, 2, z)); for (let i = 0; i < 3; i++) g.add(box(1.5, 0.7, 1, mat(FUN[r() * 6 | 0]), i * 2.3 - 2.3, 4.5, r() * 1.6 - 0.8)); return g; }],
     shop: [
       r => { const g = new T3.Group(), k = ['#c79a63', '#b98a52', '#d3a972'], tape = mat('#e9d9b0'); let y = 0; for (let i = 0; i < 1 + r() * 2.6; i++) { const w = 5.2 - i * 0.7, h = 2.4 + r(), d = 3.8 - i * 0.4, b = new T3.Group(); b.add(box(w, h, d, mat(k[i % 3], { roughness: 0.95 })), box(w + 0.03, h + 0.03, 0.55, tape)); b.position.y = y + h / 2; b.rotation.y = r() * 0.4 - 0.2; y += h; g.add(b); } return g; },
       r => { const g = new T3.Group(), c = mat(['#1c35cf', '#e3202c', '#ff6a1f', '#ffc916'][r() * 4 | 0], { roughness: 0.4 }); g.add(box(5, 0.3, 3.4, c, 0, 0.15, 0)); for (const z of [-1.7, 1.7]) g.add(box(5, 2.2, 0.2, c, 0, 1.1, z)); for (const x of [-2.5, 2.5]) g.add(box(0.2, 2.2, 3.6, c, x, 1.1, 0)); for (let i = 0; i < 5; i++) g.add(box(1.3, 1, 1.5, mat(FUN[r() * 6 | 0]), r() * 3 - 1.5, 1.3 + r() * 0.7, r() * 1.6 - 0.8)); return g; },
@@ -185,12 +198,13 @@
     start.position.set(p0.x, p0.y, p0.z); start.rotation.y = -p0.h; g.add(start);
     // Props
     const x0 = Math.min(...xs) - 26, x1 = Math.max(...xs) + 26, z0 = Math.min(...zs) - 26, z1 = Math.max(...zs) + 26, placed = [], kinds = PROPS[id];
-    for (let i = 0; i < 900 && placed.length < (id === 'enduro' || id === 'toybox' || id === 'cosmic' ? 70 : 46); i++) {
+    for (let i = 0; i < 900 && placed.length < (id === 'junction' || id === 'enduro' || id === 'toybox' || id === 'cosmic' ? 70 : 46); i++) {
       const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), d = near(x, z);
       if (d < 9.5 || d > 32 || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 12)) continue;
       const o = kinds[placed.length % kinds.length](r);
       o.position.set(x, -0.13, z); o.rotation.y = id === 'harbor' ? (r() > 0.5 ? 0 : Math.PI / 2) : r() * 6.28; g.add(o); placed.push([x, z]);
     }
+    if (id === 'junction') for (const [x, z] of [[4, 8.5], [-15.5, 3], [25.5, -56], [-3, -26]]) { const o = cone(x, z, 1.1); o.position.y = -0.13; g.add(o); }
     // Trackside camera spots
     const spots = [];
     for (let s = 14; s < T.len; s += 30) {

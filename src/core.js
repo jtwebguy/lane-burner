@@ -18,7 +18,8 @@
     enduro: [[5, [1, 5, 5, 5]], [4, [2, 4, 4, 3]]],
     toybox: [[4.6, [1, 5, 5, 5]], [4, [1, 5, 5, 5]]],
     cosmic: [[4.8, [2, 5, 5, 3]], [4.65, [1, 5, 5, 2]]],
-    shop: [[1, [2, 4, 4, 3]], [0.7, [2, 4, 4, 3]]]
+    shop: [[1, [2, 4, 4, 3]], [0.7, [2, 4, 4, 3]]],
+    junction: [[2, [1, 5, 5, 4]], [1.7, [1, 5, 5, 4]]]
   };
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
@@ -60,7 +61,17 @@
       hills: [[17, 0.36, 13, 1.4]],
       decks: [[7, 0.3, 13, 13, 0.1, 14, 3.2], [19, 0.1, 9, 21, 0.4, 9, 1.4]],
       sections: [[0, 0, 'blue'], [0, 0.42, 'red'], [0, 0.6, 'blue'], [0, 0.86, 'red'], [2, 0.9, 'white'], [5, 0.75, 'blue'], [7, 0.3, 'red'], [8, 0.9, 'white'], [10, 0.6, 'red'], [13, 0.4, 'blue'], [17, 0.12, 'red'], [17, 0.8, 'orange'], [17, 0.92, 'blue'], [19, 0.3, 'orange'], [19, 0.8, 'red'], [20, 0, 'blue'], [21, 0.2, 'orange'], [21, 0.8, 'red'], [22, 0.6, 'blue']],
-      floor: '#a9aaa6', sky: '#e4e7e6' }
+      floor: '#a9aaa6', sky: '#e4e7e6' },
+    // Also from a photo: an event track with a raised spine and loops stacked either side of it.
+    { id: 'junction', name: 'Spaghetti Junction', note: 'A real event layout: tight stacked loops, six passes under a raised spine.', laps: 3, free: true,
+      prize: 2000, rivals: RIVALS.junction,
+      pts: [[31, 27, 6], [-9, 27, 5.5], [-19, 15, 5.5], [-19, -17, 5.2], [-8, -28, 5.2], [-8, -37, 5], [-19, -37.5, 5.5], [-26, -30, 6], [-26, 21, 5.5], [-12, 21, 5.2], [-12, -62, 5.2], [19, -62, 5.4], [19, -50, 5.4], [-1, -50, 5.2], [-1, -33, 5.2], [19, -33, 5.3], [19, -44, 5.3], [-6, -44, 5.2], [-6, -56, 5.4], [8, -56, 5.4], [8, -19, 8], [11, -10, 8], [11, 15, 6], [-3, 15, 6], [-3, 2, 5.6], [23, 2, 5.6], [23, -19, 5.6], [-4, -19, 5.2], [-4, -8.5, 5.2], [31, -8.5, 5.4]],
+      zone: [2, 0.4, 16],
+      hills: [[7, 0.5, 13, 1.1]],
+      // Three levels: floor, loops on boxes, and the spine on top.
+      decks: [[0, 0.55, 12, 2, 0, 10, 2.5], [2, 0.96, 10, 5, 0.9, 11, 2.5], [14, 0.95, 14, 21, 0.2, 26, 2.5], [17, 0.3, 20, 21, 0.2, 26, 2.5], [24, 0.7, 12, 26, 0.85, 14, 2.5]],
+      sections: 'kit', orange: [26, 0.35],
+      floor: '#33363a', sky: '#dcd8cf' }
   ];
 
   const PARTS = [
@@ -136,7 +147,20 @@
       s += A;
     }
     const len = s, N = Math.round(len / STEP), ds = len / N;
-    const T = { def, len, N, ds, x: [], z: [], h: [], k: [], y: [], slope: [], crest: [], th: [], R: [], twist: [], segs, sections: (def.sections || []).map(([e, f, c]) => [edges[e](f), c]) };
+    const T = { def, len, N, ds, x: [], z: [], h: [], k: [], y: [], slope: [], crest: [], th: [], R: [], twist: [], segs, sections: (Array.isArray(def.sections) ? def.sections : []).map(([e, f, c]) => [edges[e](f), c]) };
+    T.zone = def.zone ? [edges[def.zone[0]](def.zone[1]), edges[def.zone[0]](def.zone[1]) + def.zone[2]] : ZONE;
+    if (def.sections === 'kit') {
+      // Snap-together kit colours: curves alternate red and blue pieces, straights are white with a red joiner.
+      const put = (at, c) => T.sections.push([at, c]); let flip = 0;
+      for (const g of segs) {
+        if (g.k) { const n = Math.max(1, Math.round(g.L / 4.3)); for (let i = 0; i < n; i++) put(g.s + g.L * i / n, flip++ % 2 ? 'red' : 'blue'); }
+        else if (g.L > 17) { put(g.s, 'white'); put(g.s + g.L * 0.38, 'red'); put(g.s + g.L * 0.62, 'white'); }
+        else if (g.L > 3) put(g.s, 'white');
+      }
+      const patch = (a, b, c) => { const after = T.sections.filter(q => q[0] <= b).pop()[1]; T.sections = [...T.sections.filter(q => q[0] < a), [a, c], [b, after], ...T.sections.filter(q => q[0] > b)]; };
+      patch(T.zone[0] - 1, T.zone[1] + 1, 'grey');
+      const o = edges[def.orange[0]](def.orange[1]); patch(o, o + 3, 'orange');
+    }
     const decks = (def.decks || []).map(([a, f, up, b, k, down, H]) => [edges[a](f), up, edges[b](k), down, H]);
     // Height, slope and curve of a smooth ramp u of the way up.
     const ramp = (u, L, H) => u <= 0 ? [0, 0, 0] : u >= 1 ? [H, 0, 0] : [H * smooth(u), H / L * 6 * u * (1 - u), H / L / L * (6 - 12 * u)];
@@ -174,9 +198,9 @@
   }
 
   // Lane ribbon: every lane slides one place over in the lane changer; the last crosses on a bridge.
-  function ribbon(lane, s) {
+  function ribbon(lane, s, zone) {
     const a = (lane - 1) * LANE_W, b = ((lane + 1) % 3 - 1) * LANE_W;
-    const u = (s - ZONE[0]) / (ZONE[1] - ZONE[0]);
+    const u = (s - zone[0]) / (zone[1] - zone[0]);
     if (u <= 0) return [a, 0];
     if (u >= 1) return [b, 0];
     if (lane < 2) return [a + (b - a) * smooth(u), 0];
@@ -193,7 +217,7 @@
   }
   function laneAt(T, start, dist) {
     const lap = Math.floor(dist / T.len + 1e-9), s = Math.max(0, dist - lap * T.len);
-    const r = ribbon((start + lap) % 3, s);
+    const r = ribbon((start + lap) % 3, s, T.zone);
     return { off: r[0], lift: r[1] };
   }
   function point(T, start, dist) {
@@ -211,7 +235,7 @@
   function forces(T, c) {
     const p = at(T, c.dist), L = laneAt(T, c.lane, c.dist), e = 0.6;
     const bend = 1 - p.k * L.off; let side = Math.abs(p.k / bend), crest = p.crest, changer = false;
-    if (p.s > ZONE[0] && p.s < ZONE[1]) {
+    if (p.s > T.zone[0] && p.s < T.zone[1]) {
       const a = laneAt(T, c.lane, c.dist - e), b = laneAt(T, c.lane, c.dist + e);
       const s2 = Math.abs(a.off + b.off - 2 * L.off) / (e * e) * 0.62, c2 = Math.max(0, 2 * L.lift - a.lift - b.lift) / (e * e) * 0.62;
       if (s2 > side || c2 > crest) changer = true;
