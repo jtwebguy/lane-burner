@@ -14,6 +14,7 @@
     harbor: { walls: ['#0c7f8c', '#ffc916', '#e5231b'], floor: '#fbf3e8', sun: '#ffc488', power: 1.15, amb: 0.65, edge: '#0c7f8c' },
     enduro: { walls: ['#ff6a1a', '#20263c', '#ffc916'], floor: '#f5f6f3', sun: '#fffaf0', power: 1.05, amb: 0.75, edge: '#ff6a1a' },
     toybox: { walls: ['#19b5c9', '#ff4f9a', '#ffc916'], floor: '#ffffff', sun: '#fff4e6', power: 1.05, amb: 0.8, edge: '#19b5c9' },
+    cosmic: { walls: ['#9b5cff', '#22e0c8', '#ff5fa8'], floor: '#dfe2ff', sun: '#e6e2ff', power: 0.85, amb: 0.7, edge: '#7b6cff' },
     grandprix: { walls: ['#ff3d6e', '#ffc916', '#27c5ff'], floor: '#c9cee6', sun: '#aebcff', power: 0.55, amb: 0.5, edge: '#ff3d6e' }
   };
 
@@ -31,6 +32,11 @@
       fill('#8c9ea8', 0, 0, 512, 512);
       for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? '#7c8e9966' : '#a4b4bd66'; g.fillRect(r() * 512, r() * 512, 3, 3); }
       g.strokeStyle = '#6c7f8a'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512);
+    } else if (id === 'cosmic') {
+      fill('#1b1836', 0, 0, 512, 512);
+      const blob = (x, y, q, col) => { const a = g.createRadialGradient(x, y, 0, x, y, q); a.addColorStop(0, col); a.addColorStop(1, '#1b183600'); g.fillStyle = a; g.fillRect(x - q, y - q, q * 2, q * 2); };
+      blob(150, 170, 145, '#4a2f8f'); blob(370, 350, 135, '#1f5a86'); blob(400, 110, 100, '#7a2f6f');
+      for (let i = 0; i < 90; i++) { g.fillStyle = r() > 0.7 ? '#ffe9a8' : '#ffffff'; g.beginPath(); g.arc(r() * 512, r() * 512, r() * 1.7 + 0.5, 0, 7); g.fill(); }
     } else if (id === 'toybox') {
       // A play rug
       fill('#7446a8', 0, 0, 512, 512);
@@ -66,12 +72,12 @@
     const pos = [], col = [], idx = [], rows = [];
     for (let i = 0; i <= n; i++) {
       const s = i === n ? T.len - 1e-4 : i / n * T.len, p = C.at(T, s), r = C.ribbon(lane, s);
-      rows.push([p.x, p.y + r[1], p.z, -Math.sin(p.h), Math.cos(p.h), r[0]]);
+      rows.push([p.x + p.ux * r[1], p.y + p.uy * r[1], p.z + p.uz * r[1], -Math.sin(p.h), Math.cos(p.h), r[0], p.ux, p.uy, p.uz]);
     }
     for (let f = 0; f < prof.length - 1; f++) {
       const base = pos.length / 3, c = f === 3 ? floor : wall;
-      for (const [x, y, z, nx, nz, off] of rows) for (const [o, h] of [prof[f], prof[f + 1]]) {
-        pos.push(x + nx * (off + o), y + h, z + nz * (off + o)); col.push(c.r, c.g, c.b);
+      for (const [x, y, z, nx, nz, off, ux, uy, uz] of rows) for (const [o, h] of [prof[f], prof[f + 1]]) {
+        pos.push(x + nx * (off + o) + ux * h, y + uy * h, z + nz * (off + o) + uz * h); col.push(c.r, c.g, c.b);
       }
       for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
@@ -85,6 +91,11 @@
   // Oversized everyday things around the track keep the toy scale.
   const FUN = ['#e5231b', '#1f6bff', '#ffc916', '#12a05c', '#ff7a1a', '#ff4f9a'];
   const PROPS = {
+    cosmic: [
+      r => { const g = new T3.Group(), s = 2.4 + r() * 1.6, y = 5 + r() * 5, p = mesh(new T3.SphereGeometry(s, 32, 22), mat(['#ff9d5c', '#5cc8ff', '#c08bff', '#ffd166'][r() * 4 | 0], { roughness: 0.7 }), 0, y, 0), a = mesh(new T3.RingGeometry(s * 1.35, s * 2, 48), mat('#ffe6c2', { side: T3.DoubleSide, roughness: 0.8 }), 0, y, 0); a.rotation.set(1.25, 0.3, 0); g.add(p, a); return g; },
+      r => { const g = new T3.Group(), w = mat('#f5f6ff', { roughness: 0.3 }), c = mat(FUN[r() * 6 | 0], { roughness: 0.3 }), pts = [[0, 0.9], [0.9, 0.9], [1.35, 2.4], [1.4, 4], [1.05, 5.8]].map(q => new T3.Vector2(q[0], q[1])); g.add(mesh(new T3.LatheGeometry(pts, 26), w), cyl(1.05, 1.9, c, 0, 6.75, 0, 26, 0.03), mesh(new T3.SphereGeometry(0.5, 16, 12), mat('#2b7bd1', { roughness: 0.1 }), 0, 4.3, 1.1)); for (let i = 0; i < 3; i++) { const f = new T3.Group(); f.add(box(1.1, 2, 0.16, c, 1.5, 1.2, 0)); f.rotation.y = i * 2.094 + 0.5; g.add(f); } g.add(cyl(0.6, 0.7, mat('#4a4f66'), 0, 0.6, 0, 18, 0.8)); return g; },
+      r => { const g = new T3.Group(); for (let i = 0; i < 3; i++) { const s = 0.9 + r() * 1.3, a = mesh(new T3.DodecahedronGeometry(s, 0), mat(['#8f86a8', '#75708f', '#a69bb5'][i], { flatShading: true, roughness: 0.95 }), i * 2.7 - 2.6, s * 0.7 + r() * 0.8, r() * 2.4 - 1.2); a.rotation.set(r() * 3, r() * 3, 0); g.add(a); } return g; },
+      r => { const g = new T3.Group(), y = 3.5 + r() * 2.5, m = mat('#c9cfe4', { metalness: 0.6, roughness: 0.25 }), d = mesh(new T3.SphereGeometry(2.4, 30, 14), m, 0, y, 0), k = mesh(new T3.SphereGeometry(1.15, 22, 14), mat('#66f0d0', { roughness: 0.1, emissive: '#1fae92', emissiveIntensity: 0.5 }), 0, y + 0.45, 0); d.scale.y = 0.27; g.add(d, k); for (let i = 0; i < 8; i++) g.add(mesh(new T3.SphereGeometry(0.17, 8, 6), mat('#fff', { emissive: '#ffe37a', emissiveIntensity: 1 }), Math.cos(i * 0.785) * 2, y - 0.3, Math.sin(i * 0.785) * 2)); return g; }],
     toybox: [
       r => { const g = new T3.Group(), put = (x, y, z, i) => { const b = box(2.7, 2.7, 2.7, mat(FUN[i % 6]), x, y, z), w = mat('#fff8ea'); b.rotation.y = r() * 0.5 - 0.25; for (const s of [-1, 1]) { const f = box(1.7, 1.7, 0.06, w, 0, 0, s * 1.36), e = box(0.06, 1.7, 1.7, w, s * 1.36, 0, 0), k = mesh(new T3.SphereGeometry(0.45, 14, 10), mat(FUN[(i + 2) % 6]), 0, 0, s * 1.4); b.add(f, e, k); } g.add(b); }; const i = r() * 6 | 0; put(-1.5, 1.35, 0, i); put(1.5, 1.35, 0.3, i + 1); put(0, 4.05, 0.1, i + 3); return g; },
       () => { const g = new T3.Group(); g.add(cyl(2.4, 0.5, mat('#fff8ea'), 0, 0.25, 0, 28), cyl(0.4, 6, mat('#fff8ea'), 0, 3, 0, 14)); for (let i = 0; i < 5; i++) { const t = mesh(new T3.TorusGeometry(1.75 - i * 0.24, 0.55, 12, 28), mat(FUN[[0, 4, 2, 3, 1][i]], { roughness: 0.3 }), 0, 1.05 + i * 0.98, 0); t.rotation.x = Math.PI / 2; g.add(t); } g.add(mesh(new T3.SphereGeometry(0.75, 18, 14), mat(FUN[5]), 0, 6.2, 0)); return g; },
@@ -133,8 +144,20 @@
     const near = (x, z, skip) => { let m = 1e9; for (let i = 0; i < T.N; i += 3) if (!skip || !skip(i)) m = Math.min(m, Math.hypot(xs[i] - x, zs[i] - z)); return m; };
     // Pillars under raised track, never through a lower stretch.
     const pm = mat(look.edge);
-    for (let i = 0; i < T.N; i += 12) if (T.y[i] > 0.5 && near(xs[i], zs[i], k => Math.min(Math.abs(k - i), T.N - Math.abs(k - i)) < 60) > 3.2)
+    for (let i = 0; i < T.N; i += 12) if (T.y[i] > 0.5 && !T.R[i] && near(xs[i], zs[i], k => Math.min(Math.abs(k - i), T.N - Math.abs(k - i)) < 60) > 3.2)
       for (const o of [-1.5, 1.5]) g.add(box(0.28, T.y[i], 0.28, pm, xs[i] - Math.sin(T.h[i]) * o, T.y[i] / 2 - 0.13, zs[i] + Math.cos(T.h[i]) * o));
+    // A frame either side of each loop, tied across the top
+    for (const q of T.segs) if (q.R) {
+      const f = new T3.Group(), lo = Math.min(0, q.D) - 2.7, hi = Math.max(0, q.D) + 2.7, top = q.R * 2 + 0.7;
+      for (const z of [lo, hi]) { const a = cyl(0.17, top + 0.3, pm, -1.1, top / 2, z, 10), b = cyl(0.17, top + 0.3, pm, 1.1, top / 2, z, 10); a.rotation.z = -0.13; b.rotation.z = 0.13; f.add(a, b, mesh(new T3.SphereGeometry(0.42, 16, 12), mat(look.walls[1], { emissive: look.walls[1], emissiveIntensity: 0.6 }), 0, top + 0.1, z)); }
+      const bar = cyl(0.17, hi - lo, pm, 0, top, (lo + hi) / 2, 10); bar.rotation.x = Math.PI / 2; f.add(bar);
+      f.position.set(q.x, -0.13, q.z); f.rotation.y = -q.h; g.add(f);
+    }
+    if (id === 'cosmic') {
+      const v = []; for (let i = 0; i < 1500; i++) { const a = r() * 6.283, e = Math.pow(r(), 0.8) * 1.4; v.push(cx + Math.cos(a) * Math.cos(e) * 260, Math.sin(e) * 260 + 2, cz + Math.sin(a) * Math.cos(e) * 260); }
+      const sg = new T3.BufferGeometry(); sg.setAttribute('position', new T3.Float32BufferAttribute(v, 3));
+      const stars = new T3.Points(sg, new T3.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, fog: false })); g.add(stars);
+    }
     // Chequered start line and gantry
     const p0 = C.at(T, 0), start = new T3.Group();
     for (let a = 0; a < 2; a++) for (let b = 0; b < 9; b++) if ((a + b) % 2) { const q = box(0.4, 0.012, 0.4, mat('#101322'), 0.6 + a * 0.4, 0.01, (b - 4) * 0.42); q.castShadow = false; start.add(q); }
@@ -144,7 +167,7 @@
     start.position.set(p0.x, p0.y, p0.z); start.rotation.y = -p0.h; g.add(start);
     // Props
     const x0 = Math.min(...xs) - 26, x1 = Math.max(...xs) + 26, z0 = Math.min(...zs) - 26, z1 = Math.max(...zs) + 26, placed = [], kinds = PROPS[id];
-    for (let i = 0; i < 900 && placed.length < (id === 'enduro' || id === 'toybox' ? 70 : 46); i++) {
+    for (let i = 0; i < 900 && placed.length < (id === 'enduro' || id === 'toybox' || id === 'cosmic' ? 70 : 46); i++) {
       const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), d = near(x, z);
       if (d < 9.5 || d > 32 || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 12)) continue;
       const o = kinds[placed.length % kinds.length](r);
@@ -153,6 +176,7 @@
     // Trackside camera spots
     const spots = [];
     for (let s = 14; s < T.len; s += 30) {
+      if (C.at(T, s).R) continue;
       const p = C.at(T, s); let best = null;
       for (const o of [6, -6, 5, -5]) { const x = p.x - Math.sin(p.h) * o, z = p.z + Math.cos(p.h) * o, d = near(x, z); if (!best || d > best[3] + 0.2) best = [x, p.y + 3.4, z, d]; }
       spots.push(new T3.Vector3(best[0], best[1], best[2]));

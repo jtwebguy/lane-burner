@@ -35,7 +35,7 @@
 
   let mode = 'garage', race = null, world = null, bench = null, show = null, cars3 = [], camMode = 0, spin = 0.6;
   let count = 0, acc = 0, endWait = 0, falseStarts = 0, party = null, cueT = 0, last = 0, paused = false;
-  const eye = new T3.Vector3(), look = new T3.Vector3(), tmp = new T3.Vector3();
+  const eye = new T3.Vector3(), look = new T3.Vector3(), ride = new T3.Vector3(0, 1, 0), tmp = new T3.Vector3();
 
   function size() {
     const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
@@ -80,11 +80,11 @@
     }).join('');
     $('setup').innerHTML = C.SETUP.map(q => `<div class="dial" role="group" aria-label="${q.name}, 1 ${q.low}, 5 ${q.high}"><strong>${q.name}</strong><div class="steps">${[1, 2, 3, 4, 5].map(n => `<button data-q="${q.id}" data-n="${n}" aria-pressed="${save.set[q.id] === n}">${n}</button>`).join('')}</div><div class="ends"><span>${q.low}</span><span>${q.high}</span></div></div>`).join('');
     const t = C.practice(C.TRACKS[save.track], save.lv, save.set);
-    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 5)} km/h, ${t.charge < 0.3 || t.heat >= 1 && C.TRACKS[save.track].endurance ? 'but it will not reach the finish' : secs(t.time) + ' if it stays on'}.<br><b>Rivals:</b> ${C.rivals(C.TRACKS[save.track], save.lv, save.form[C.TRACKS[save.track].id] || 0).map(r => `${r.name} ${secs(r.time)}, level ${r.level.toFixed(1)}`).join('. ')}.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer']].map(([k, n]) => {
-      const p = t.peak[k], w = t.shake[k], i = w >= 1 ? 3 : w > 0.45 ? 2 : p > 0.9 ? 1 : 0;
-      return `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, p < 1 ? p * 0.7 : 0.7 + w * 0.3)})"></i></div><em>${['Steady', 'Near the limit', 'Risky', 'Flies off'][i]}</em></div>`;
-    }).join('') + (C.TRACKS[save.track].endurance ? [['Motor heat', t.heat, t.heat >= 1 ? 3 : t.heat > 0.92 ? 2 : t.heat > 0.8 ? 1 : 0, ['Cool enough', 'Hot', 'Risky', 'Burns out']], ['Battery left', Math.max(0, t.charge), t.charge < 0.3 ? 3 : t.charge < 0.36 ? 2 : t.charge < 0.5 ? 1 : 0, ['Lasts', 'Low', 'Risky', 'Goes flat']]].map(([n, v, i, w]) => `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, v)})"></i></div><em>${w[i]}</em></div>`).join('') : '');
-    $('practice').className = C.TRACKS[save.track].endurance ? 'long' : '';
+    $('practice').innerHTML = `<p><b>Practice on ${C.TRACKS[save.track].name}:</b> top speed ${Math.round(t.top * 5)} km/h, ${t.charge < 0.3 || t.heat >= 1 ? 'but it will not reach the finish' : secs(t.time) + ' if it stays on'}.<br><b>Rivals:</b> ${C.rivals(C.TRACKS[save.track], save.lv, save.form[C.TRACKS[save.track].id] || 0).map(r => `${r.name} ${secs(r.time)}, level ${r.level.toFixed(1)}`).join('. ')}.</p>` + [['bend', 'Bends'], ['jump', 'Jumps'], ['lane', 'Lane changer'], ...(C.TRACKS[save.track].loops ? [['loop', 'Loops']] : [])].map(([k, n]) => {
+      const p = t.peak[k], w = t.shake[k], fall = k === 'loop', i = w >= 1 ? 3 : w > 0.45 ? 2 : p > 0.9 ? 1 : 0;
+      return `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, p < 1 ? p * 0.7 : 0.7 + w * 0.3)})"></i></div><em>${['Steady', 'Near the limit', 'Risky', fall ? 'Falls off' : 'Flies off'][i]}</em></div>`;
+    }).join('') + ([['Motor heat', t.heat, t.heat >= 1 ? 3 : t.heat > 0.92 ? 2 : t.heat > 0.8 ? 1 : 0, ['Cool enough', 'Hot', 'Risky', 'Burns out']], ['Battery left', Math.max(0, t.charge), t.charge < 0.3 ? 3 : t.charge < 0.36 ? 2 : t.charge < 0.5 ? 1 : 0, ['Lasts', 'Low', 'Risky', 'Goes flat']]].filter(q => C.TRACKS[save.track].endurance || q[2]).map(([n, v, i, w]) => `<div class="${['calm', 'shaky', 'risky', 'off'][i]}"><b>${n}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, v)})"></i></div><em>${w[i]}</em></div>`).join(''));
+    $('practice').className = ['', 'four', 'long', 'six'][$('practice').children.length - 4];
     $('swatches').innerHTML = PAINT.map((c, i) => `<button data-c="${c}" aria-label="${['Red', 'Blue', 'Yellow', 'Green', 'Orange', 'Purple', 'Black'][i]} paint" aria-pressed="${c === save.paint}"><i style="background:${c}"></i></button>`).join('');
   }
   $('tracks').onclick = e => { const b = e.target.closest('.track'); if (b && !b.disabled) { save.track = +b.dataset.i; store(); drawGarage(); $('tracks').children[save.track].focus(); beep(520, 0.05); } };
@@ -165,7 +165,7 @@
       acc -= 1 / 240;
       for (const e of C.stepRace(race, 1 / 240)) {
         if (e.type === 'out') { const w = e.car.why, stop = w === 'motor' || w === 'battery';
-          if (e.car.isPlayer) { say({ motor: 'Motor burned out!', battery: 'Battery flat!' }[w] || 'Off the track!', 2.8); if (stop) beep(130, 0.6); else noise(0.35); endWait = stop ? 3.2 : 2.6; } else if (!endWait) say(e.car.name + (w === 'motor' ? ' burned out!' : ' is out!'), 1.3); }
+          if (e.car.isPlayer) { say({ motor: 'Motor burned out!', battery: 'Battery flat!', loop: 'Fell off the loop!' }[w] || 'Off the track!', 2.8); if (stop) beep(130, 0.6); else noise(0.35); endWait = stop ? 3.2 : 2.6; } else if (!endWait) say(e.car.name + (w === 'motor' ? ' burned out!' : ' is out!'), 1.3); }
         else if (e.car.isPlayer && e.type === 'lap') { if (Math.floor(me.dist / race.T.len) + 1 === race.laps) say('Final lap', 1.3); beep(700, 0.1); }
         else if (e.car.isPlayer && e.type === 'finish') { const won = C.order(race)[0] === me; endWait = won ? 6 : 2; if (won) celebrate(me); say(['1st place!', '2nd place', '3rd place'][C.order(race).indexOf(me)], 3); [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, i * 0.11)); }
       }
@@ -175,6 +175,7 @@
   const WHY = {
     bend: 'It climbed out in a bend. Turn up the roller angle, or buy guide rollers.',
     jump: 'It never settled after a jump. Add wing or damper weight.',
+    loop: 'Too slow at the top of a loop. Gear it lower, cut weight, or buy better motor and gears.',
     motor: 'The motor overheated. Gear it lower, lighten the damper, or buy better gears and bearings.',
     battery: 'It ran flat before the finish. Buy a better battery, or gear it lower.',
     lane: 'The lane changer threw it out. Turn up the roller angle or damper weight, or gear it lower.'
@@ -188,7 +189,7 @@
     if (won) save.won[def.id] = 1;
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();
     mode = 'done'; $('hud').hidden = true; $('results').hidden = false; $('again').dataset.i = i;
-    $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? { motor: 'Motor burned out', battery: 'Battery flat' }[me.why] || 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
+    $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? { motor: 'Motor burned out', battery: 'Battery flat', loop: 'Fell off the loop' }[me.why] || 'Off the track' : ['You won!', 'Second place', 'Third place'][place];
     $('resNote').textContent = me.out ? WHY[me.why] : unlock ? C.TRACKS[i + 1].name + ' is now open.' : place ? 'You need more speed: buy parts, or trade some grip for pace.' : isBest ? 'A new best time. The others are back at their benches.' : 'The others will be quicker next time.';
     $('resList').innerHTML = ord.map((c, k) => `<li class="${c === me ? 'me' : ''}"><span>${k + 1}</span><span>${c.name}</span><span>${c.finish ? secs(c.finish) : (c.why === 'motor' ? 'Burned out, lap ' : c.why === 'battery' ? 'Flat, lap ' : 'Off, lap ') + (Math.floor(c.dist / race.T.len) + 1)}</span></li>`).join('');
     $('resPay').innerHTML = `<dt>Your release</dt><dd>${me.releaseAt.toFixed(2)} s</dd><dt>${won ? 'Prize' : 'Prize, winner only'}</dt><dd>${pay}</dd><dt class="sum">You now have</dt><dd class="sum"><i class="coin"></i> ${save.coins}</dd>`;
@@ -204,18 +205,18 @@
   function placeCars(dt) {
     race.cars.forEach((c, i) => {
       const m = cars3[i], T = race.T, a = C.point(T, c.lane, c.dist - 0.45), b = C.point(T, c.lane, c.dist + 0.45), g = m.group;
-      let y = (a.y + b.y) / 2; const yaw = -Math.atan2(b.z - a.z, b.x - a.x), pitch = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
-      const p = C.at(T, c.dist);
+      const p = C.at(T, c.dist), loop = p.R > 0, y = (a.y + b.y) / 2;
+      const yaw = loop ? -p.h : -Math.atan2(b.z - a.z, b.x - a.x), pitch = loop ? p.th : Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
       const hop = c.out ? 0 : Math.max(0, p.crest > 0 || c.hop > 0.6 ? c.hop - 0.45 : 0) * 0.5; m.air += (Math.min(0.6, hop) - m.air) * Math.min(1, dt * 18);
-      g.position.set((a.x + b.x) / 2, y + m.air, (a.z + b.z) / 2); g.rotation.set(0, yaw, pitch);
+      g.position.set((a.x + b.x) / 2, y + m.air, (a.z + b.z) / 2); g.rotation.set(0, yaw, pitch); if (loop && !c.out) g.rotateY(-Math.atan(p.twist));
       const lean = Math.max(-1, Math.min(1, p.k * c.v * c.v / c.st.guide)) * 0.1; m.roll += (lean - m.roll) * Math.min(1, dt * 16);
       m.body.rotation.x = m.roll + (still ? 0 : Math.sin(race.time * 46) * c.wobble * 0.16); g.visible = true;
       m.smoke.update(dt, g.position, c.why === 'motor' ? 1 : c.finish || c.out ? 0 : Math.max(0, (c.heat - 0.82) * 4));
       if (c.out && c.why !== 'motor' && c.why !== 'battery') {
         const t = Math.min(c.outT, 1.25); {
-          const k = Math.sign(p.k) || 1, d = c.outSpeed * 0.8 * t * (1 - t * 0.25);
+          const k = Math.sign(p.k) || 1, d = c.why === 'loop' ? 0 : c.outSpeed * 0.8 * t * (1 - t * 0.25);
           g.position.x += Math.cos(yaw) * d + Math.sin(p.h) * k * t * 2.6; g.position.z += -Math.sin(yaw) * d - Math.cos(p.h) * k * t * 2.6;
-          g.position.y = Math.max(0.12, y + 5.2 * t - 6.4 * t * t); g.rotation.x = Math.min(t, 1.1) * 8.55 * k; g.rotation.z = Math.max(0, 1 - t / 1.1) * Math.sin(t * 6);
+          g.position.y = Math.max(0.12, c.why === 'loop' ? y - 11 * t * t : y + 5.2 * t - 6.4 * t * t); g.rotation.x = Math.min(t, 1.1) * 8.55 * k; g.rotation.z = Math.max(0, 1 - t / 1.1) * Math.sin(t * 6);
         }
       }
       // Held just off the track until zero, then dropped with the motor already on.
@@ -228,8 +229,15 @@
   }
   function moveCam(dt, snap) {
     const c = race.cars[0], T = race.T, g = cars3[0].group.position, p = C.point(T, c.lane, c.dist);
-    const k = snap ? 1 : 1 - Math.exp(-dt * 17);
-    if (camMode === 0) { const b = C.at(T, c.dist - 3.6), f = C.at(T, c.dist + 6); eye.set(b.x, Math.max(b.y, p.y) + 1.9, b.z); look.set((f.x + p.x) / 2, p.y + 0.5, (f.z + p.z) / 2); }
+    const inLoop = C.at(T, c.dist).R || C.at(T, c.dist - 3.6).R, k = snap ? 1 : 1 - Math.exp(-dt * (inLoop && !c.out ? 40 : 17)); ride.set(0, 1, 0);
+    if (camMode === 0) { const b = C.at(T, c.dist - 3.6), f = C.at(T, c.dist + 6); eye.set(b.x, Math.max(b.y, p.y) + 1.9, b.z); look.set((f.x + p.x) / 2, p.y + 0.5, (f.z + p.z) / 2);
+      // Ride the loops from inside, like a roller coaster. With reduced motion, watch from the side instead.
+      const n = C.at(T, c.dist);
+      if (b.R || n.R) {
+        if (still) { eye.set(p.x - Math.sin(n.h) * 13, 5, p.z + Math.cos(n.h) * 13); look.set(p.x, 4, p.z); }
+        else { const q = C.point(T, c.lane, c.dist - 3.6); eye.set(q.x + b.ux * 2, q.y + b.uy * 2, q.z + b.uz * 2); look.set(p.x + n.ux * 0.9, p.y + n.uy * 0.9, p.z + n.uz * 0.9); ride.set(b.ux + n.ux, b.uy + n.uy, b.uz + n.uz).normalize(); }
+      }
+    }
     else if (camMode === 1) { eye.set(p.x - 2, p.y + 19, p.z + 13); look.set(p.x, p.y, p.z); }
     else if (camMode === 3) {
       // Straight down over the whole track, turned to fit tall screens.
@@ -238,10 +246,10 @@
       look.set(b.cx, 0, b.cz); eye.set(b.cx, up, b.cz);
     }
     else { let best = null, bd = 1e9; for (const s of world.spots) { const d = s.distanceToSquared(tmp.set(p.x, p.y, p.z)); if (d < bd) { bd = d; best = s; } } if (moveCam.spot !== best) { moveCam.spot = best; snap = true; } eye.copy(best); look.set(p.x, p.y + 0.3, p.z); }
-    if (c.out && camMode === 0) look.copy(g);
+    if (c.out && camMode === 0) { look.copy(g); ride.set(0, 1, 0); if (c.why === 'loop') { const n = C.at(T, c.dist); eye.set(g.x - Math.sin(n.h) * 9, 3.5, g.z + Math.cos(n.h) * 9); } }
     // After a win, swing round to the front of the car and drift slowly past the party.
     const show3 = party && party.t > 0.75, top = camMode === 3 && !show3;
-    if (top) { if (innerWidth < innerHeight) cam.up.set(1, 0, 0); else cam.up.set(0, 0, -1); snap = true; } else cam.up.set(0, 1, 0);
+    if (top) { if (innerWidth < innerHeight) cam.up.set(1, 0, 0); else cam.up.set(0, 0, -1); snap = true; } else cam.up.copy(show3 ? ride.set(0, 1, 0) : ride);
     scene.fog.far = top ? 2000 : 210; scene.fog.near = top ? 1000 : 70;
     if (show3) {
       const a = party.h + (still ? 0.35 : 0.6 - Math.min(party.t, 14) * 0.07), r = innerWidth < innerHeight ? 11 : 7.6;

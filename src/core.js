@@ -7,6 +7,7 @@
   const ZONE = [5, 25];          // lane-changer section, in units after the start line
   const BRIDGE_H = 1.35;
 
+  const LOOP_G = 86;             // pull a loop has to beat at the top
   const BRAKE = 20;              // how hard finishers slow down
   // Rival cars: part level, then setup as [gear, wing, bite, weight].
   const RIVALS = {
@@ -15,7 +16,8 @@
     harbor: [[2, [4, 3, 4, 5]], [2, [2, 3, 4, 4]]],
     grandprix: [[4, [3, 4, 4, 3]], [4, [2, 5, 5, 4]]],
     enduro: [[5, [1, 5, 5, 5]], [4, [2, 4, 4, 3]]],
-    toybox: [[4.6, [1, 5, 5, 5]], [4, [1, 5, 5, 5]]]
+    toybox: [[4.6, [1, 5, 5, 5]], [4, [1, 5, 5, 5]]],
+    cosmic: [[4.8, [2, 5, 5, 3]], [4.65, [1, 5, 5, 2]]]
   };
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
@@ -42,7 +44,13 @@
     { id: 'toybox', name: 'Toybox Mayhem', note: 'Hairpins, a chicane, a flyover and six jumps. Hang on.', laps: 6,
       prize: 1500, rivals: RIVALS.toybox,
       pts: [[-16, 0, 7], [60, 0, 6], [72, 18, 5], [52, 30, 5], [72, 44, 5], [52, 58, 6], [30, 58, 5], [30, 36, 5], [14, 36, 5], [14, 58, 5], [-6, 58, 6], [-20, 40, 6], [-20, 18, 6], [34, 18, 6], [34, -20, 7], [-16, -20, 7]],
-      hills: [[0, 0.86, 13, 1.5], [12, 0.2, 12, 1.3], [12, 0.5, 12, 1.3], [12, 0.8, 12, 1.1], [13, 0.48, 25, 3.4], [14, 0.32, 13, 1.5], [14, 0.7, 12, 1.3]], floor: '#7a4bb0', sky: '#ffd9ea' }
+      hills: [[0, 0.86, 13, 1.5], [12, 0.2, 12, 1.3], [12, 0.5, 12, 1.3], [12, 0.8, 12, 1.1], [13, 0.48, 25, 3.4], [14, 0.32, 13, 1.5], [14, 0.7, 12, 1.3]], floor: '#7a4bb0', sky: '#ffd9ea' },
+    // Loops are [edge, position 0..1, radius, sideways shift]. The next corner already includes the shift.
+    { id: 'cosmic', name: 'Cosmic Tangle', note: 'Five upside-down loops, four overpasses and the tightest bends of all.', laps: 3,
+      prize: 2500, rivals: RIVALS.cosmic,
+      pts: [[-34, 0, 6], [94, 4.8, 5], [94, 26, 4.8], [77, 26, 4.8], [77, -18, 4.8], [60, -18, 4.8], [60, 26, 4.8], [43, 26, 4.8], [43, -18, 4.8], [26, -18, 4.8], [26, 42, 4.8], [104, 42, 5], [104, 62, 5], [-34, 62, 6]],
+      loops: [[0, 0.36, 4.4, 4.8], [10, 0.3, 4.6, 4.8], [10, 0.66, 4.6, -4.8], [12, 0.26, 5, -4.8], [12, 0.62, 5, 4.8]],
+      hills: [[3, 0.48, 30, 3.3], [5, 0.52, 30, 3.3], [7, 0.48, 30, 3.3], [9, 0.4, 30, 3.3], [12, 0.44, 13, 1.5], [12, 0.84, 14, 1.6], [13, 0.5, 14, 1.5]], floor: '#1c1a3a', sky: '#120f2b' }
   ];
 
   const PARTS = [
@@ -86,41 +94,58 @@
   const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
   function buildTrack(def) {
-    const P = def.pts, n = P.length, V = [];
+    const P = def.pts, n = P.length, V = [], loops = def.loops || [];
+    // A loop comes out beside where it went in, so an edge may end sideways of where it points.
+    const shift = e => loops.reduce((a, l) => a + (l[0] === e ? l[3] : 0), 0);
+    const heading = (a, b, D) => {
+      const x = b[0] - a[0], z = b[1] - a[1], L = Math.sqrt(x * x + z * z - D * D), h = Math.atan2(z, x) - Math.atan2(D, L);
+      return [[Math.cos(h), Math.sin(h)], L];
+    };
     for (let i = 0; i < n; i++) {
       const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n];
-      const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
-      const din = [(b[0] - a[0]) / l1, (b[1] - a[1]) / l1], dout = [(c[0] - b[0]) / l2, (c[1] - b[1]) / l2];
+      const [din, m1] = heading(a, b, shift((i + n - 1) % n)), [dout, m2] = heading(b, c, shift(i));
       const ang = Math.atan2(din[0] * dout[1] - din[1] * dout[0], din[0] * dout[0] + din[1] * dout[1]);
-      V.push({ p: b, din, dout, ang, r: b[2], t: b[2] * Math.tan(Math.abs(ang) / 2), len: l2 });
+      V.push({ p: b, din, dout, ang, r: b[2], t: b[2] * Math.tan(Math.abs(ang) / 2), len: m2 });
     }
     const segs = [], edges = [];
     let s = 0;
     for (let i = 0; i < n; i++) {
       const v = V[i], w = V[(i + 1) % n], L = v.len - v.t - w.t;
       if (L < 0) throw new Error(def.id + ': edge ' + i + ' too short');
-      edges.push([s, L]);
-      segs.push({ s, L, x: v.p[0] + v.dout[0] * v.t, z: v.p[1] + v.dout[1] * v.t, h: Math.atan2(v.dout[1], v.dout[0]), k: 0 });
-      s += L;
+      const h = Math.atan2(v.dout[1], v.dout[0]), s0 = s, arcs = [];
+      let x = v.p[0] + v.dout[0] * v.t, z = v.p[1] + v.dout[1] * v.t, done = 0;
+      for (const [, f, R, D] of loops.filter(l => l[0] === i).sort((a, b) => a[1] - b[1])) {
+        const run = f * L - done; segs.push({ s, L: run, x, z, h, k: 0 }); s += run; x += v.dout[0] * run; z += v.dout[1] * run; done = f * L;
+        const A = 2 * Math.PI * R; segs.push({ s, L: A, x, z, h, k: 0, R, D }); arcs.push([f, A]); s += A; x -= v.dout[1] * D; z += v.dout[0] * D;
+      }
+      edges.push(f => s0 + f * L + arcs.reduce((a, q) => a + (q[0] < f ? q[1] : 0), 0));
+      segs.push({ s, L: L - done, x, z, h, k: 0 });
+      s += L - done;
       const A = w.r * Math.abs(w.ang);
       segs.push({ s, L: A, x: w.p[0] - w.din[0] * w.t, z: w.p[1] - w.din[1] * w.t, h: Math.atan2(w.din[1], w.din[0]), k: Math.sign(w.ang) / w.r });
       s += A;
     }
     const len = s, N = Math.round(len / STEP), ds = len / N;
-    const T = { def, len, N, ds, x: [], z: [], h: [], k: [], y: [], slope: [], crest: [] };
+    const T = { def, len, N, ds, x: [], z: [], h: [], k: [], y: [], slope: [], crest: [], th: [], R: [], twist: [], segs };
     let j = 0;
     for (let i = 0; i < N; i++) {
       const q = i * ds;
       while (j < segs.length - 1 && q >= segs[j].s + segs[j].L) j++;
       const g = segs[j], u = q - g.s, h = g.h + g.k * u;
-      if (g.k) {
+      let y = 0, sl = 0, cr = 0;
+      const th = g.R ? u / g.R : 0;
+      T.th.push(th); T.R.push(g.R || 0); T.twist.push(g.R ? g.D * 6 * (u / g.L) * (1 - u / g.L) / g.L : 0);
+      if (g.R) {
+        const f = g.R * Math.sin(th), w = g.D * smooth(u / g.L);
+        T.x.push(g.x + Math.cos(h) * f - Math.sin(h) * w); T.z.push(g.z + Math.sin(h) * f + Math.cos(h) * w);
+        y = g.R * (1 - Math.cos(th)); sl = Math.sin(th);
+      } else if (g.k) {
         T.x.push(g.x + (Math.sin(h) - Math.sin(g.h)) / g.k);
         T.z.push(g.z - (Math.cos(h) - Math.cos(g.h)) / g.k);
       } else { T.x.push(g.x + Math.cos(h) * u); T.z.push(g.z + Math.sin(h) * u); }
       T.h.push(h); T.k.push(g.k);
-      let y = 0, sl = 0, cr = 0;
       for (const [e, f, w, H] of def.hills) {
-        const d = q - (edges[e][0] + edges[e][1] * f), m = 2 * Math.PI / w;
+        const d = q - edges[e](f), m = 2 * Math.PI / w;
         if (Math.abs(d) < w / 2) {
           y += H / 2 * (1 + Math.cos(m * d)); sl -= H / 2 * m * Math.sin(m * d);
           cr += Math.max(0, H / 2 * m * m * Math.cos(m * d));
@@ -143,9 +168,11 @@
   function at(T, s) {
     s = ((s % T.len) + T.len) % T.len;
     const f = s / T.ds, i = Math.floor(f) % T.N, j = (i + 1) % T.N, u = f - Math.floor(f);
-    let dh = T.h[j] - T.h[i]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), dh = turn(T.h[i], T.h[j]), h = T.h[i] + dh * u, th = T.th[i] + turn(T.th[i], T.th[j]) * u;
     return { x: T.x[i] + (T.x[j] - T.x[i]) * u, z: T.z[i] + (T.z[j] - T.z[i]) * u,
-      y: T.y[i] + (T.y[j] - T.y[i]) * u, h: T.h[i] + dh * u, k: T.k[i], slope: T.slope[i], crest: T.crest[i], s };
+      y: T.y[i] + (T.y[j] - T.y[i]) * u, h, k: T.k[i], slope: T.slope[i], crest: T.crest[i], s,
+      // th is how far round a loop this is; ux, uy, uz point out of the track surface.
+      th, R: T.R[i], twist: T.twist[i], ux: -Math.sin(th) * Math.cos(h), uy: Math.cos(th), uz: -Math.sin(th) * Math.sin(h) };
   }
   function laneAt(T, start, dist) {
     const lap = Math.floor(dist / T.len + 1e-9), s = Math.max(0, dist - lap * T.len);
@@ -154,14 +181,14 @@
   }
   function point(T, start, dist) {
     const p = at(T, dist), l = laneAt(T, start, dist);
-    return { x: p.x - Math.sin(p.h) * l.off, y: p.y + l.lift, z: p.z + Math.cos(p.h) * l.off };
+    return { x: p.x - Math.sin(p.h) * l.off + p.ux * l.lift, y: p.y + p.uy * l.lift, z: p.z + Math.cos(p.h) * l.off + p.uz * l.lift };
   }
 
   function makeCar(name, lane, levels, set, isPlayer, luck) {
     const st = stats(levels, set);
     // No two runs are identical: a fresh charge and a clean wall are worth a percent or two.
     st.pull *= 1 + luck() * 0.015; st.free *= 1 + luck() * 0.012; st.guide *= 1 + luck() * 0.06; st.jump *= 1 + luck() * 0.06;
-    return { name, lane, st, levels, set, isPlayer, releaseAt: 0.2 + luck() * 0.08, dist: 0, v: 0, wobble: 0, load: 0, charge: 1, heat: 0, maxHeat: 0, hop: 0, why: '', out: false, outT: 0, finish: 0, peak: { bend: 0, jump: 0, lane: 0 }, shake: { bend: 0, jump: 0, lane: 0 }, topSpeed: 0 };
+    return { name, lane, st, levels, set, isPlayer, releaseAt: 0.2 + luck() * 0.08, dist: 0, v: 0, wobble: 0, load: 0, charge: 1, heat: 0, maxHeat: 0, hop: 0, why: '', out: false, outT: 0, finish: 0, peak: { bend: 0, jump: 0, lane: 0, loop: 0 }, shake: { bend: 0, jump: 0, lane: 0, loop: 0 }, topSpeed: 0 };
   }
   // How hard the track pushes back at a spot: sideways (walls) and upwards (crests).
   function forces(T, c) {
@@ -188,13 +215,15 @@
       return;
     }
     const a = Math.min(st.traction + st.down * v2, st.pull * c.charge * (1 - Math.max(0, c.heat - 0.75)) * spin) - st.drag * v2 - (c.v > 0.1 ? st.roll : 0)
-      - G * f.p.slope * 0.55 - v2 * f.side * st.scrub;
+      - G * f.p.slope * (f.p.R ? 0.9 : 0.55) - v2 * f.side * st.scrub;
     c.v = Math.max(0.4, c.v + a * dt);
     const push = v2 * f.side / (st.guide + st.down * v2), lift = v2 * f.crest / (st.jump + st.down * 0.7 * v2);
-    const where = f.changer ? 'lane' : lift > push ? 'jump' : 'bend';
-    c.load = Math.max(push, lift); c.hop = lift; c.topSpeed = Math.max(c.topSpeed, c.v);
+    // Upside down, only speed holds the car up: slower than this and it drops.
+    const drop = f.p.R && f.p.uy < 0 ? -f.p.uy * LOOP_G * f.p.R / v2 : 0;
+    const where = drop > Math.max(push, lift) ? 'loop' : f.changer ? 'lane' : lift > push ? 'jump' : 'bend';
+    c.load = Math.max(push, lift, drop); c.hop = lift; c.topSpeed = Math.max(c.topSpeed, c.v);
     c.peak[where] = Math.max(c.peak[where], c.load);
-    if (c.load > 1) c.wobble += (c.load - 1) * (lift > push ? 14 : 9) * dt; else c.wobble = Math.max(0, c.wobble - 0.9 * dt);
+    if (c.load > 1) c.wobble += (c.load - 1) * (where === 'loop' ? 12 : lift > push ? 14 : 9) * dt; else c.wobble = Math.max(0, c.wobble - 0.9 * dt);
     if (c.load > 1) c.shake[where] = Math.max(c.shake[where], Math.min(1, c.wobble));
     if (c.wobble >= 1) {
       c.out = true; c.why = where; c.outSpeed = c.v; c.wobble = 1;
@@ -215,7 +244,7 @@
      one when they lose; it closes the gap and sends the rivals back to the bench to retune.
      Comet accepts a setup that shakes, Biscuit wants a calm one. */
   const CREW = [{ name: 'Comet', gap: 0.7, shake: 0.4 }, { name: 'Biscuit', gap: 1.1, shake: 0.02 }];
-  const TRIES = [[1, 4, 5, 3], [1, 5, 5, 4], [2, 3, 2, 2], [2, 5, 2, 2], [2, 3, 1, 3], [3, 3, 1, 1], [3, 3, 2, 1], [3, 4, 2, 2], [3, 5, 1, 1], [3, 3, 1, 3], [4, 3, 1, 1], [4, 3, 1, 3], [2, 5, 4, 5], [1, 5, 3, 5], [2, 4, 2, 4], [3, 5, 2, 5]];
+  const TRIES = [[1, 4, 5, 3], [1, 5, 5, 4], [2, 3, 2, 2], [2, 5, 2, 2], [2, 3, 1, 3], [3, 3, 1, 1], [3, 3, 2, 1], [3, 4, 2, 2], [3, 5, 1, 1], [3, 3, 1, 3], [4, 3, 1, 1], [4, 3, 1, 3], [2, 5, 4, 5], [1, 5, 3, 5], [2, 4, 2, 4], [3, 5, 2, 5], [2, 5, 4, 1], [3, 5, 4, 1]];
   const seen = {};
   function rivals(def, levels, form) {
     const mean = PARTS.reduce((a, p) => a + levels[p.id], 0) / PARTS.length, key = def.id + mean.toFixed(2) + '/' + form;
@@ -225,7 +254,7 @@
       let set = setup(...base), run = practice(def, lv, set);
       if (level > floor || form > 0) for (const t of TRIES) {
         const s = setup(...t), r = practice(def, lv, s);
-        if (Math.max(r.shake.bend, r.shake.jump, r.shake.lane) <= who.shake && r.heat < 0.93 && r.charge > 0.4 && r.time < run.time) { set = s; run = r; }
+        if (Math.max(r.shake.bend, r.shake.jump, r.shake.lane, r.shake.loop) <= who.shake && r.heat < 0.93 && r.charge > 0.4 && r.time < run.time) { set = s; run = r; }
       }
       return { name: who.name, level, levels: lv, set, time: run.time };
     });

@@ -76,6 +76,8 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
 .steps button[aria-pressed=true]{background:var(--blue);color:#fff}
 #practice{margin-top:12px;border-top:2px solid var(--ink);padding-top:9px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;font-size:14px}
 #practice p{grid-column:1/-1}
+#practice.four{grid-template-columns:repeat(4,1fr)}
+#practice.six{grid-template-columns:repeat(6,1fr);gap:6px 8px;font-size:13px}
 #practice.long{grid-template-columns:repeat(5,1fr);gap:6px 10px}
 #practice .bar{height:10px;background:#cdd5ee;margin:3px 0 2px}
 #practice b{font-weight:900}
@@ -117,4 +119,5 @@ kbd{font:inherit;font-weight:900;background:var(--mist);border-radius:4px;paddin
  #dash{gap:12px;padding:9px 12px 12px;grid-template-columns:1fr 1fr;gap:7px 14px}
  #setup{grid-template-columns:1fr}#practice.long{grid-template-columns:repeat(3,1fr)}.steps button{min-height:44px}
 }
+@media(max-width:620px){#practice.four{grid-template-columns:1fr 1fr}#practice.six{grid-template-columns:repeat(3,1fr)}}
 @media(max-height:480px){#letGo{font-size:24px}#map{height:72px;width:108px}#tools{top:calc(94px + var(--sa))}}
