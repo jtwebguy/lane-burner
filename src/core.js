@@ -14,7 +14,8 @@
     rooftop: [[1, [2, 4, 5, 3]], [1, [1, 5, 5, 4]]],
     harbor: [[2, [4, 3, 4, 5]], [2, [2, 3, 4, 4]]],
     grandprix: [[4, [3, 4, 4, 3]], [4, [2, 5, 5, 4]]],
-    enduro: [[5, [1, 5, 5, 5]], [4, [2, 4, 4, 3]]]
+    enduro: [[5, [1, 5, 5, 5]], [4, [2, 4, 4, 3]]],
+    toybox: [[4.6, [1, 5, 5, 5]], [4, [1, 5, 5, 5]]]
   };
   // Corners are [x, z, radius]; hills are [edge, position along edge 0..1, width, height].
   const TRACKS = [
@@ -37,7 +38,11 @@
     { id: 'enduro', name: 'Workshop Enduro', note: 'Nine long laps. Batteries run flat and hot motors burn out.', laps: 9, endurance: true,
       prize: 1200, rivals: RIVALS.enduro,
       pts: [[0, 0, 9], [110, 0, 10], [110, 30, 8], [80, 30, 7], [80, 54, 7], [110, 54, 8], [110, 80, 10], [52, 80, 8], [52, 50, 7], [30, 50, 7], [30, 80, 8], [0, 80, 9]],
-      hills: [[0, 0.62, 22, 1.8], [6, 0.5, 18, 1.4], [11, 0.5, 24, 2.2]], floor: '#1f6b57', sky: '#dfe9e2' }
+      hills: [[0, 0.62, 22, 1.8], [6, 0.5, 18, 1.4], [11, 0.5, 24, 2.2]], floor: '#1f6b57', sky: '#dfe9e2' },
+    { id: 'toybox', name: 'Toybox Mayhem', note: 'Hairpins, a chicane, a flyover and six jumps. Hang on.', laps: 6,
+      prize: 1500, rivals: RIVALS.toybox,
+      pts: [[-16, 0, 7], [60, 0, 6], [72, 18, 5], [52, 30, 5], [72, 44, 5], [52, 58, 6], [30, 58, 5], [30, 36, 5], [14, 36, 5], [14, 58, 5], [-6, 58, 6], [-20, 40, 6], [-20, 18, 6], [34, 18, 6], [34, -20, 7], [-16, -20, 7]],
+      hills: [[0, 0.86, 13, 1.5], [12, 0.2, 12, 1.3], [12, 0.5, 12, 1.3], [12, 0.8, 12, 1.1], [13, 0.48, 25, 3.4], [14, 0.32, 13, 1.5], [14, 0.7, 12, 1.3]], floor: '#7a4bb0', sky: '#ffd9ea' }
   ];
 
   const PARTS = [
@@ -210,7 +215,7 @@
      one when they lose; it closes the gap and sends the rivals back to the bench to retune.
      Comet accepts a setup that shakes, Biscuit wants a calm one. */
   const CREW = [{ name: 'Comet', gap: 0.7, shake: 0.4 }, { name: 'Biscuit', gap: 1.1, shake: 0.02 }];
-  const TRIES = [[1, 4, 5, 3], [1, 5, 5, 4], [2, 3, 2, 2], [2, 5, 2, 2], [2, 3, 1, 3], [3, 3, 1, 1], [3, 3, 2, 1], [3, 4, 2, 2], [3, 5, 1, 1], [3, 3, 1, 3], [4, 3, 1, 1], [4, 3, 1, 3]];
+  const TRIES = [[1, 4, 5, 3], [1, 5, 5, 4], [2, 3, 2, 2], [2, 5, 2, 2], [2, 3, 1, 3], [3, 3, 1, 1], [3, 3, 2, 1], [3, 4, 2, 2], [3, 5, 1, 1], [3, 3, 1, 3], [4, 3, 1, 1], [4, 3, 1, 3], [2, 5, 4, 5], [1, 5, 3, 5], [2, 4, 2, 4], [3, 5, 2, 5]];
   const seen = {};
   function rivals(def, levels, form) {
     const mean = PARTS.reduce((a, p) => a + levels[p.id], 0) / PARTS.length, key = def.id + mean.toFixed(2) + '/' + form;

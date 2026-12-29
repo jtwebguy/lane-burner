@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id), T3 = THREE, C = Core, W = World;
   const PAINT = ['#e5231b', '#1f6bff', '#ffc916', '#12a05c', '#ff6a1a', '#8a35d6', '#20263c'];
   const KEY = 'lane-burner-1', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fresh = () => ({ rules: 3, coins: 0, lv: C.flat(0), set: C.setup(3, 3, 3, 3), paint: PAINT[0], track: 0, open: 1, best: {}, form: {}, mute: false });
+  const fresh = () => ({ rules: 3, coins: 0, lv: C.flat(0), set: C.setup(3, 3, 3, 3), paint: PAINT[0], track: 0, open: 1, best: {}, form: {}, won: {}, mute: false });
   let save = fresh();
   const accept = o => {
     if (o && o.rules !== 3) { o.best = {}; o.rules = 3; } // race length and pace changed
@@ -12,7 +12,10 @@
     // Tires came later: fit a set that matches the rest of the car.
     if (o && o.lv && o.lv.tires === undefined) { const l = C.PARTS.filter(p => p.id !== 'tires').map(p => o.lv[p.id] || 0); o.lv.tires = Math.round(l.reduce((a, b) => a + b, 0) / l.length); }
     if (o && !(o.set && C.SETUP.every(q => o.set[q.id] >= 1 && o.set[q.id] <= 5))) o.set = C.setup(3, 3, 3, 3);
-    if (o && o.lv && C.PARTS.every(p => o.lv[p.id] >= 0 && o.lv[p.id] <= C.MAX_LEVEL) && o.coins >= 0) save = Object.assign(fresh(), o);
+    if (o && o.lv && C.PARTS.every(p => o.lv[p.id] >= 0 && o.lv[p.id] <= C.MAX_LEVEL) && o.coins >= 0) save = Object.assign(fresh(), o); else return;
+    // Tracks added later open straight away if the one before is already beaten.
+    if (save.best.enduro < 83) save.won.enduro = 1;
+    C.TRACKS.forEach((t, i) => { if (save.won[t.id] && i + 1 < C.TRACKS.length) save.open = Math.max(save.open, i + 2); });
   };
   try { accept(JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* play without a save */ }
   accept(window.claude?.hot?.data?.save);
@@ -69,7 +72,7 @@
     $('coins').textContent = save.coins;
     $('tracks').innerHTML = C.TRACKS.map((t, i) => {
       const open = i < save.open, best = save.best[t.id];
-      return `<button class="track" data-i="${i}" aria-pressed="${open && i === save.track}" ${open ? '' : 'disabled'}><svg viewBox="0 0 64 46" aria-hidden="true"><path d="${thumbs[i]}"/></svg><span><strong>${t.name}</strong><small>${open ? t.note : 'Win ' + C.TRACKS[i - 1].name + ' to unlock.'}</small><small><i class="coin"></i> ${t.prize} to win${best ? ', best ' + secs(best) : ''}</small></span></button>`;
+      return `<button class="track" data-i="${i}" aria-pressed="${open && i === save.track}" ${open ? '' : 'disabled'}><svg viewBox="0 0 64 46" aria-hidden="true"><path d="${thumbs[i]}"/></svg><span><strong>${t.name}</strong><small>${open ? (i === save.track ? t.note : '') : 'Win ' + C.TRACKS[i - 1].name + ' to unlock.'}</small><small><i class="coin"></i> ${t.prize} to win${best ? ', best ' + secs(best) : ''}</small></span></button>`;
     }).join('');
     $('parts').innerHTML = C.PARTS.map(p => {
       const l = save.lv[p.id], max = l >= C.MAX_LEVEL, c = C.cost(p, l);
@@ -182,6 +185,7 @@
     const me = race.cars[0], def = race.T.def, ord = C.order(race), place = ord.indexOf(me), won = place === 0 && !me.out, pay = C.payout(def, won);
     const isBest = me.finish && (!save.best[def.id] || me.finish < save.best[def.id]), i = C.TRACKS.indexOf(def), unlock = won && save.open === i + 1 && i + 1 < C.TRACKS.length;
     save.form[def.id] = Math.max(0, Math.min(6, (save.form[def.id] || 0) + (won ? 1 : -1)));
+    if (won) save.won[def.id] = 1;
     if (isBest) save.best[def.id] = me.finish; if (unlock) { save.open++; save.track = i + 1; } save.coins += pay; store();
     mode = 'done'; $('hud').hidden = true; $('results').hidden = false; $('again').dataset.i = i;
     $('results').classList.toggle('won', won); $('resTitle').textContent = me.out ? { motor: 'Motor burned out', battery: 'Battery flat' }[me.why] || 'Off the track' : ['You won!', 'Second place', 'Third place'][place];

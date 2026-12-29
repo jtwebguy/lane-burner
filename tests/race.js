@@ -18,6 +18,9 @@ for (const def of C.TRACKS) {
   if (only && def.id !== only) continue;
   const T = C.buildTrack(def), e = C.at(T, T.len - 0.001), b = C.at(T, 0);
   assert(Math.hypot(e.x - b.x, e.z - b.z) < 0.05, def.id + ' does not close');
+  // Stretches that cross must be stacked, never touching.
+  for (let i = 0; i < T.N; i += 2) for (let j = i + 60; j < T.N - (i < 60 ? 60 - i : 0); j += 2)
+    if (Math.hypot(T.x[i] - T.x[j], T.z[i] - T.z[j]) < 4.4) assert(Math.abs(T.y[i] - T.y[j]) > 1.6, `${def.id} collides near ${T.x[i].toFixed(0)},${T.z[i].toFixed(0)}`);
   console.log('\n' + def.name, 'rivals', def.rivals.map(r => { const p = C.practice(def, C.flat(r[0]), C.setup(...r[1])); return p.time.toFixed(1) + 's ' + pct(p.peak, p); }).join(' | '));
   for (const l of [0, 1, 2, 3, 4, 5]) {
     const lv = C.flat(l), mid = C.setup(3, 3, 3, 3), p = C.practice(def, lv, mid);

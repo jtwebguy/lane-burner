@@ -13,6 +13,7 @@
     rooftop: { walls: ['#1539c4', '#ff8a1c', '#1539c4'], floor: '#f7f8fa', sun: '#ffffff', power: 1.1, amb: 0.75, edge: '#1539c4' },
     harbor: { walls: ['#0c7f8c', '#ffc916', '#e5231b'], floor: '#fbf3e8', sun: '#ffc488', power: 1.15, amb: 0.65, edge: '#0c7f8c' },
     enduro: { walls: ['#ff6a1a', '#20263c', '#ffc916'], floor: '#f5f6f3', sun: '#fffaf0', power: 1.05, amb: 0.75, edge: '#ff6a1a' },
+    toybox: { walls: ['#19b5c9', '#ff4f9a', '#ffc916'], floor: '#ffffff', sun: '#fff4e6', power: 1.05, amb: 0.8, edge: '#19b5c9' },
     grandprix: { walls: ['#ff3d6e', '#ffc916', '#27c5ff'], floor: '#c9cee6', sun: '#aebcff', power: 0.55, amb: 0.5, edge: '#ff3d6e' }
   };
 
@@ -30,6 +31,12 @@
       fill('#8c9ea8', 0, 0, 512, 512);
       for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? '#7c8e9966' : '#a4b4bd66'; g.fillRect(r() * 512, r() * 512, 3, 3); }
       g.strokeStyle = '#6c7f8a'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512);
+    } else if (id === 'toybox') {
+      // A play rug
+      fill('#7446a8', 0, 0, 512, 512);
+      const spot = (x, y, rad, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); };
+      [[128, 128, '#8d5fc2'], [384, 384, '#8d5fc2'], [384, 128, '#5f9fd6'], [128, 384, '#e88ab4']].forEach(([x, y, col]) => { spot(x, y, 86, col); spot(x, y, 56, '#7446a8'); spot(x, y, 28, col); });
+      for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? '#ffffff12' : '#00000014'; g.fillRect(r() * 512, r() * 512, 2, 5); }
     } else if (id === 'enduro') {
       // A cutting mat
       fill('#1f6b57', 0, 0, 512, 512);
@@ -76,7 +83,14 @@
   }
 
   // Oversized everyday things around the track keep the toy scale.
+  const FUN = ['#e5231b', '#1f6bff', '#ffc916', '#12a05c', '#ff7a1a', '#ff4f9a'];
   const PROPS = {
+    toybox: [
+      r => { const g = new T3.Group(), put = (x, y, z, i) => { const b = box(2.7, 2.7, 2.7, mat(FUN[i % 6]), x, y, z), w = mat('#fff8ea'); b.rotation.y = r() * 0.5 - 0.25; for (const s of [-1, 1]) { const f = box(1.7, 1.7, 0.06, w, 0, 0, s * 1.36), e = box(0.06, 1.7, 1.7, w, s * 1.36, 0, 0), k = mesh(new T3.SphereGeometry(0.45, 14, 10), mat(FUN[(i + 2) % 6]), 0, 0, s * 1.4); b.add(f, e, k); } g.add(b); }; const i = r() * 6 | 0; put(-1.5, 1.35, 0, i); put(1.5, 1.35, 0.3, i + 1); put(0, 4.05, 0.1, i + 3); return g; },
+      () => { const g = new T3.Group(); g.add(cyl(2.4, 0.5, mat('#fff8ea'), 0, 0.25, 0, 28), cyl(0.4, 6, mat('#fff8ea'), 0, 3, 0, 14)); for (let i = 0; i < 5; i++) { const t = mesh(new T3.TorusGeometry(1.75 - i * 0.24, 0.55, 12, 28), mat(FUN[[0, 4, 2, 3, 1][i]], { roughness: 0.3 }), 0, 1.05 + i * 0.98, 0); t.rotation.x = Math.PI / 2; g.add(t); } g.add(mesh(new T3.SphereGeometry(0.75, 18, 14), mat(FUN[5]), 0, 6.2, 0)); return g; },
+      r => { const g = new T3.Group(), a = mesh(new T3.SphereGeometry(2.2, 28, 20), mat(FUN[r() * 6 | 0], { roughness: 0.25 }), 0, 2.2, 0), t = mesh(new T3.TorusGeometry(2.16, 0.16, 8, 40), mat('#ffffff', { roughness: 0.3 }), 0, 2.2, 0); t.rotation.set(r() * 3, r() * 3, 0); g.add(a, t); return g; },
+      r => { const g = new T3.Group(), c = mat(FUN[r() * 6 | 0]), p = new T3.Group(); p.add(cyl(0.65, 6, c, 0, 0, 0, 18), cyl(0.68, 4, mat('#fff8ea'), 0, -0.3, 0, 18), cyl(0.5, 1.3, c, 0, 3.6, 0, 18, 0.14)); p.rotation.z = Math.PI / 2; p.position.y = 0.68; g.add(p); return g; },
+      r => { const g = new T3.Group(), c = mat('#1b1f2b', { roughness: 0.3 }), w = mat('#ffffff'); for (let i = 0; i < 6; i++) { const d = new T3.Group(); d.add(box(0.5, 3.4, 1.7, c), box(0.52, 0.08, 1.4, w)); for (const [y, z] of [[0.9, 0.4], [0.9, -0.4], [-0.9, 0]]) { const o = cyl(0.17, 0.54, w, 0, y, z, 12); o.rotation.z = Math.PI / 2; d.add(o); } const tip = i < 3 ? 0.62 - i * 0.2 : 0; d.position.set(i * 1.5 - 3.7 + tip * 1.4, 1.7 - tip * 0.35, 0); d.rotation.z = -tip; g.add(d); } return g; }],
     enduro: [
       r => { const g = new T3.Group(), c = mat(['#e08a2b', '#1539c4', '#e5231b'][r() * 3 | 0], { metalness: 0.3, roughness: 0.35 }), k = mat('#1b1f2b', { roughness: 0.4 }), s = mat('#d5dae3', { metalness: 0.7, roughness: 0.25 }); g.add(cyl(1.45, 3.6, k, 0, 1.8, 0, 28), cyl(1.45, 2.4, c, 0, 4.8, 0, 28), cyl(1.3, 0.12, s, 0, 6.05, 0, 28), cyl(0.5, 0.45, s, 0, 6.3, 0, 20)); return g; },
       r => { const g = new T3.Group(), p = new T3.Group(), h = mat(['#e5231b', '#ffc916', '#1539c4'][r() * 3 | 0], { roughness: 0.3 }); p.add(cyl(0.95, 5, h, 0, -4, 0, 8), cyl(0.7, 0.8, h, 0, -1.2, 0, 8, 0.45), cyl(0.3, 7, mat('#c6ccda', { metalness: 0.7, roughness: 0.3 }), 0, 2.4, 0, 12)); p.rotation.z = Math.PI / 2; p.position.y = 0.95; g.add(p); return g; },
@@ -130,7 +144,7 @@
     start.position.set(p0.x, p0.y, p0.z); start.rotation.y = -p0.h; g.add(start);
     // Props
     const x0 = Math.min(...xs) - 26, x1 = Math.max(...xs) + 26, z0 = Math.min(...zs) - 26, z1 = Math.max(...zs) + 26, placed = [], kinds = PROPS[id];
-    for (let i = 0; i < 900 && placed.length < (id === 'enduro' ? 70 : 46); i++) {
+    for (let i = 0; i < 900 && placed.length < (id === 'enduro' || id === 'toybox' ? 70 : 46); i++) {
       const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), d = near(x, z);
       if (d < 9.5 || d > 32 || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 12)) continue;
       const o = kinds[placed.length % kinds.length](r);
