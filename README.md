@@ -43,6 +43,10 @@ During a race: C changes camera (chase, high, trackside, top), M toggles sound, 
 
 Run `python3 build.py` after changing anything in `src/`.
 
+## itch.io
+
+`python3 build.py --zip` writes `build/lane-burner-itch.zip`. Upload it with kind of project HTML, tick **This file will be played in the browser**, viewport 1280 × 720, and switch on the fullscreen button and mobile friendly. Cover (630 × 500 at 2x), screenshots and page text are in `art/`; `node art/make_art.js` redraws the images from the game.
+
 ## Tuning
 
 `node tests/race.js` tries every setup on every track at every part level and prints times, win rates and crashes. Track shapes, prizes and rival setups are in `TRACKS` in `src/core.js`; part prices are in `PARTS`.

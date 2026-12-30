@@ -2,9 +2,10 @@
 """Assemble Lane Burner from src/.
 
   index.html              open it directly, or host the folder (three.js from vendor/)
+  build/lane-burner-itch.zip  with --zip: upload this to itch.io
   build/lane-burner.html  one self-contained file (three.js from cdnjs, fonts inlined)
 """
-import base64, hashlib, pathlib, re
+import base64, hashlib, pathlib, re, sys, zipfile
 
 root = pathlib.Path(__file__).parent
 src = lambda n: (root / "src" / n).read_text(encoding="utf-8")
@@ -58,3 +59,12 @@ page = f"""<title>{TITLE}</title>
 (root / "build").mkdir(exist_ok=True)
 (root / "build" / "lane-burner.html").write_text(page, encoding="utf-8")
 print("wrote index.html and build/lane-burner.html")
+
+if "--zip" in sys.argv:
+    out = root / "build" / "lane-burner-itch.zip"
+    files = ["index.html", *(f"src/{n}" for n in ("style.css", "core.js", "world.js", "main.js")),
+             *(str(f.relative_to(root)) for d in ("vendor", "fonts") for f in sorted((root / d).iterdir()))]
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in files:
+            z.write(root / f, f)
+    print(f"wrote {out.relative_to(root)} ({out.stat().st_size // 1024} KB, {len(files)} files)")
